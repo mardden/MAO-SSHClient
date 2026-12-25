@@ -118,7 +118,7 @@ where
     };
     SftpSession::new_with_config(stream, config)
         .await
-        .context("o servidor não oferece transferência de arquivos (SFTP)")
+        .context(tr!("o servidor não oferece transferência de arquivos (SFTP)", "the server does not offer file transfer (SFTP)"))
 }
 
 pub fn parent(path: &RemotePath) -> RemotePath {
@@ -164,13 +164,13 @@ async fn new_partial(local: &Path) -> Result<(PathBuf, tokio::fs::File)> {
             Err(e) => return Err(e.into()),
         }
     }
-    bail!("há arquivos .parcial demais nesta pasta")
+    bail!(tr!("há arquivos .parcial demais nesta pasta", "there are too many .parcial files in this folder"))
 }
 
 pub fn local_name(remote: &RemotePath) -> Result<String> {
     let name = String::from_utf8_lossy(remote.as_bytes()).into_owned();
     if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\0']) {
-        bail!("nome de arquivo inválido enviado pelo servidor: {name:?}");
+        bail!("{}", trf!("nome de arquivo inválido enviado pelo servidor: {name:?}", "invalid file name sent by the server: {name:?}"));
     }
     if cfg!(windows) {
         let clean: String = name
@@ -208,7 +208,10 @@ pub async fn serve(
     let first = if start.trim().is_empty() { "." } else { start.trim() };
     let mut opened = cx.list(SftpString::from(first)).await;
     if opened.is_err() && first != "." {
-        let text = format!("A pasta inicial “{first}” não abriu; mostrando a pasta do usuário.");
+        let text = trf!(
+            "A pasta inicial “{first}” não abriu; mostrando a pasta do usuário.",
+            "The starting folder “{first}” did not open; showing the user's folder."
+        );
         (cx.emit)(SftpEvent::Failed(text));
         opened = cx.list(SftpString::from(".")).await;
     }
@@ -241,11 +244,11 @@ impl Context {
 
     async fn list(&self, path: RemotePath) -> Result<()> {
         let path: RemotePath =
-            self.sftp.canonicalize(path).await.context("pasta não encontrada")?.into();
+            self.sftp.canonicalize(path).await.context(tr!("pasta não encontrada", "folder not found"))?.into();
         let entries = self
             .entries(&path)
             .await
-            .with_context(|| format!("não foi possível abrir {path}"))?;
+            .with_context(|| trf!("não foi possível abrir {path}", "could not open {path}"))?;
         (self.emit)(SftpEvent::Listing { path, entries });
         Ok(())
     }
@@ -279,33 +282,33 @@ impl Context {
         let changed = match command {
             SftpCommand::List(path) => return self.list(path).await,
             SftpCommand::Enter(path) => {
-                let meta = self.sftp.metadata(path.clone()).await.context("não foi possível abrir")?;
+                let meta = self.sftp.metadata(path.clone()).await.context(tr!("não foi possível abrir", "could not open"))?;
                 if meta.is_dir() {
                     return self.list(path).await;
                 }
                 if !meta.is_regular() {
-                    bail!("{} não é um arquivo comum e não pode ser aberto", file_name(&path));
+                    bail!("{}", trf!("{} não é um arquivo comum e não pode ser aberto", "{} is not a regular file and cannot be opened", file_name(&path)));
                 }
                 (self.emit)(SftpEvent::IsFile(path));
                 return Ok(());
             }
             SftpCommand::NewFolder(path) => {
-                self.sftp.create_dir(path.clone()).await.context("a pasta não foi criada")?;
+                self.sftp.create_dir(path.clone()).await.context(tr!("a pasta não foi criada", "the folder was not created"))?;
                 path
             }
             SftpCommand::NewFile(path) => {
                 if self.sftp.symlink_metadata(path.clone()).await.is_ok() {
-                    bail!("já existe {} nesta pasta", file_name(&path));
+                    bail!("{}", trf!("já existe {} nesta pasta", "{} already exists in this folder", file_name(&path)));
                 }
-                let file = self.sftp.create(path.clone()).await.context("o arquivo não foi criado")?;
+                let file = self.sftp.create(path.clone()).await.context(tr!("o arquivo não foi criado", "the file was not created"))?;
                 file.close().await?;
                 path
             }
             SftpCommand::Rename(from, to) => {
                 if self.sftp.symlink_metadata(to.clone()).await.is_ok() {
-                    bail!("já existe {} nesta pasta", file_name(&to));
+                    bail!("{}", trf!("já existe {} nesta pasta", "{} already exists in this folder", file_name(&to)));
                 }
-                self.sftp.rename(from, to.clone()).await.context("não foi possível renomear")?;
+                self.sftp.rename(from, to.clone()).await.context(tr!("não foi possível renomear", "could not rename"))?;
                 to
             }
             _ => unreachable!("long jobs go through job()"),
@@ -323,7 +326,7 @@ impl Context {
                     result = self
                         .delete(&file)
                         .await
-                        .with_context(|| format!("não foi possível apagar {}", file_name(&file)));
+                        .with_context(|| trf!("não foi possível apagar {}", "could not delete {}", file_name(&file)));
                     if result.is_err() {
                         break;
                     }
@@ -415,7 +418,7 @@ impl Context {
         (self.emit)(SftpEvent::Started(t.clone()));
         let _slot = self.slots.acquire().await;
         let result = if t.cancel.load(Ordering::Relaxed) {
-            Err(anyhow!("cancelada"))
+            Err(anyhow!(tr!("cancelada", "cancelled")))
         } else {
             *t.state.lock().unwrap() = TransferState::Running;
             work(t.clone()).await
@@ -496,10 +499,10 @@ impl Context {
             }
             // Arrives under a temporary name: a cut connection never leaves a half file that
             // looks whole. The name is one nobody uses, so no file of the person's is touched.
-            let (partial, file) = new_partial(&local).await.with_context(|| format!("ao baixar {name}"))?;
+            let (partial, file) = new_partial(&local).await.with_context(|| trf!("ao baixar {name}", "while downloading {name}"))?;
             if let Err(e) = self.receive_file(&remote, file, t).await {
                 tokio::fs::remove_file(&partial).await.ok();
-                return Err(e.context(format!("ao baixar {name}")));
+                return Err(e.context(trf!("ao baixar {name}", "while downloading {name}")));
             }
             if let Some(mtime) = meta.mtime.filter(|_| keep_dates) {
                 let when = UNIX_EPOCH + Duration::from_secs(mtime as u64);
@@ -508,7 +511,7 @@ impl Context {
             }
             tokio::fs::rename(&partial, &local)
                 .await
-                .with_context(|| format!("ao gravar {name}"))?;
+                .with_context(|| trf!("ao gravar {name}", "while saving {name}"))?;
         }
         Ok(())
     }
@@ -536,7 +539,7 @@ impl Context {
         let mut folders = Vec::new();
         let mut queue: VecDeque<(PathBuf, RemotePath, usize)> = VecDeque::new();
         for f in files {
-            let name = f.file_name().ok_or_else(|| anyhow!("{} não pode ser enviado", f.display()))?;
+            let name = f.file_name().ok_or_else(|| anyhow!(trf!("{} não pode ser enviado", "{} cannot be uploaded", f.display())))?;
             queue.push_back((f.clone(), join(to, name.to_string_lossy().as_bytes()), 0));
         }
         while let Some((local, remote, depth)) = queue.pop_front() {
@@ -567,7 +570,7 @@ impl Context {
                 self.sftp
                     .create_dir(folder.clone())
                     .await
-                    .with_context(|| format!("ao criar a pasta {}", file_name(&folder)))?;
+                    .with_context(|| trf!("ao criar a pasta {}", "while creating the folder {}", file_name(&folder)))?;
             }
         }
         let mut all = None;
@@ -582,7 +585,7 @@ impl Context {
                 if !exists {
                     self.sftp.remove_file(remote.clone()).await.ok();
                 }
-                return Err(e.context(format!("ao enviar {}", file_name(&remote))));
+                return Err(e.context(trf!("ao enviar {}", "while uploading {}", file_name(&remote))));
             }
         }
         Ok(())
@@ -626,7 +629,7 @@ impl Context {
 
 fn check(t: &Transfer) -> Result<()> {
     if t.cancel.load(Ordering::Relaxed) {
-        bail!("cancelada");
+        bail!(tr!("cancelada", "cancelled"));
     }
     Ok(())
 }
@@ -640,7 +643,7 @@ fn label(names: impl Iterator<Item = String>) -> String {
     match names.as_slice() {
         [] => String::new(),
         [one] => one.clone(),
-        [first, rest @ ..] => format!("{first} e mais {}", rest.len()),
+        [first, rest @ ..] => trf!("{first} e mais {}", "{first} and {} more", rest.len()),
     }
 }
 
@@ -657,6 +660,14 @@ mod tests {
         assert_eq!(file_name(&"/home/ana/".into()).to_string(), "ana");
         assert_eq!(join(&"/".into(), b"x").to_string(), "/x");
         assert_eq!(join(&"/a".into(), b"x").to_string(), "/a/x");
+    }
+
+    #[test]
+    fn labels_follow_the_language() {
+        use crate::i18n::{with_lang, Lang};
+        let names = || ["a", "b", "c"].map(String::from).into_iter();
+        with_lang(Lang::En, || assert_eq!(label(names()), "a and 2 more"));
+        with_lang(Lang::Pt, || assert_eq!(label(names()), "a e mais 2"));
     }
 
     #[test]
