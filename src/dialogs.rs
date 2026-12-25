@@ -7,6 +7,7 @@ use egui_phosphor::regular as icon;
 
 use crate::app::{Action, App, SHORTCUTS};
 use crate::company::{self, Method};
+use crate::i18n::{self, Choice, Lang};
 use crate::record;
 use crate::session::Message;
 use crate::sftp::{self, Conflict, Overwrite, RemotePath, SftpCommand};
@@ -50,6 +51,8 @@ pub struct PasswordChange {
     new: String,
     again: String,
     result: Option<Result<(), String>>,
+    /// The language picked on this computer, read once when Settings opens.
+    language: Option<Choice>,
 }
 
 impl Dialog {
@@ -111,9 +114,13 @@ impl Editor {
                 self.error.clear();
             }
             Err(_) if text.trim_start().starts_with("ssh-") || text.trim_start().starts_with("ecdsa-") => {
-                self.error = "Essa é a chave pública. Escolha o arquivo da chave privada (sem “.pub”).".into();
+                self.error = tr!(
+                    "Essa é a chave pública. Escolha o arquivo da chave privada (sem “.pub”).",
+                    "That is the public key. Choose the private key file (without “.pub”)."
+                )
+                .into();
             }
-            Err(e) => self.error = format!("Esse arquivo não parece ser uma chave privada: {e}"),
+            Err(e) => self.error = trf!("Esse arquivo não parece ser uma chave privada: {e}", "This file doesn't look like a private key: {e}"),
         }
     }
 
@@ -124,10 +131,10 @@ impl Editor {
         b.user = b.user.trim().to_owned();
         b.folder = b.folder.split('/').map(str::trim).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("/");
         if b.host.is_empty() {
-            return Err("Preencha o servidor: um nome ou endereço IP.".into());
+            return Err(tr!("Preencha o servidor: um nome ou endereço IP.", "Fill in the server: a name or IP address.").into());
         }
         if b.host.contains(char::is_whitespace) {
-            return Err("O endereço do servidor não pode ter espaços.".into());
+            return Err(tr!("O endereço do servidor não pode ter espaços.", "The server address can't contain spaces.").into());
         }
         b.port = self
             .port
@@ -135,9 +142,9 @@ impl Editor {
             .parse::<u16>()
             .ok()
             .filter(|p| *p > 0)
-            .ok_or("A porta é um número de 1 a 65535 (o normal é 22).")?;
+            .ok_or(tr!("A porta é um número de 1 a 65535 (o normal é 22).", "The port is a number from 1 to 65535 (usually 22)."))?;
         if b.auth == AuthKind::Key && b.key_text.is_empty() {
-            return Err("Escolha uma chave do cofre ou um arquivo de chave privada.".into());
+            return Err(tr!("Escolha uma chave do cofre ou um arquivo de chave privada.", "Choose a key from the vault or a private key file.").into());
         }
         Ok(b)
     }
@@ -269,24 +276,24 @@ impl App {
             Dialog::Editor(e) => return self.editor(ui, e, fresh),
             Dialog::Settings(p) => return self.settings_dialog(ui, p),
             Dialog::Import(f) => {
-                title(ui, icon::VAULT, ACCENT, "Importar um cofre");
-                ui.label("As sessões, senhas e chaves do arquivo entram neste cofre. A sua senha mestra e os seus ajustes não mudam.");
+                title(ui, icon::VAULT, ACCENT, tr!("Importar um cofre", "Import a vault"));
+                ui.label(tr!("As sessões, senhas e chaves do arquivo entram neste cofre. A sua senha mestra e os seus ajustes não mudam.", "The file's sessions, passwords and keys are added to this vault. Your master password and settings stay the same."));
                 ui.add(egui::Label::new(RichText::new(f.from.display().to_string()).small().color(weak(ui))).truncate());
                 ui.add_space(4.0);
                 let edit = TextEdit::singleline(&mut *f.password)
                     .password(true)
-                    .hint_text("Senha mestra do cofre do arquivo")
+                    .hint_text(tr!("Senha mestra do cofre do arquivo", "Master password of the file's vault"))
                     .desired_width(f32::INFINITY);
                 let r = ui.add(edit);
                 if fresh {
                     r.request_focus();
                 }
-                ui.checkbox(&mut f.replace, "Se a sessão já existir aqui, trocar pela do arquivo");
+                ui.checkbox(&mut f.replace, tr!("Se a sessão já existir aqui, trocar pela do arquivo", "If the session already exists here, replace it with the file's"));
                 if !f.error.is_empty() {
                     ui.label(RichText::new(&f.error).color(RED));
                 }
                 buttons(ui, |ui| {
-                    if primary(ui, "Importar", true).clicked() || enter {
+                    if primary(ui, tr!("Importar", "Import"), true).clicked() || enter {
                         match self.import_vault(&f.from, &f.password, f.replace) {
                             Ok(text) => {
                                 self.say(text);
@@ -295,7 +302,7 @@ impl App {
                             Err(why) => f.error = why,
                         }
                     }
-                    if secondary(ui, "Cancelar").clicked() {
+                    if secondary(ui, tr!("Cancelar", "Cancel")).clicked() {
                         then = Then::Close;
                     }
                 });
@@ -305,41 +312,44 @@ impl App {
                 let mut answer = None;
                 let place = if q.port == 22 { q.host.clone() } else { format!("{}:{}", q.host, q.port) };
                 if let Some(previous) = &q.previous {
-                    title(ui, icon::SHIELD_WARNING, RED, "A identidade do servidor mudou");
-                    ui.label(format!(
+                    title(ui, icon::SHIELD_WARNING, RED, tr!("A identidade do servidor mudou", "The server identity has changed"));
+                    ui.label(trf!(
                         "{place} não é mais o mesmo de antes. Pode ter sido reinstalado, ou alguém pode estar se \
-                         passando por ele para roubar a sua senha. Só continue se souber o motivo."
+                         passando por ele para roubar a sua senha. Só continue se souber o motivo.",
+                        "{place} is not the same as before. It may have been reinstalled, or someone may be \
+                         impersonating it to steal your password. Only continue if you know why."
                     ));
                     ui.add_space(4.0);
-                    ui.label(RichText::new("Identidade que estava guardada").small().color(weak(ui)));
+                    ui.label(RichText::new(tr!("Identidade que estava guardada", "Identity saved before")).small().color(weak(ui)));
                     ui.label(RichText::new(previous).monospace().size(12.0));
                 } else {
-                    title(ui, icon::SHIELD_CHECK, YELLOW, "Primeira vez neste servidor");
-                    ui.label(format!(
-                        "Ainda não conhecemos {place}. Se puder, confira com o responsável se a identidade abaixo é a dele."
+                    title(ui, icon::SHIELD_CHECK, YELLOW, tr!("Primeira vez neste servidor", "First time on this server"));
+                    ui.label(trf!(
+                        "Ainda não conhecemos {place}. Se puder, confira com o responsável se a identidade abaixo é a dele.",
+                        "We don't know {place} yet. If you can, check with whoever runs it that the identity below is theirs."
                     ));
                     ui.add_space(4.0);
                 }
-                ui.label(RichText::new(format!("Identidade apresentada ({})", q.algorithm)).small().color(weak(ui)));
+                ui.label(RichText::new(trf!("Identidade apresentada ({})", "Identity presented ({})", q.algorithm)).small().color(weak(ui)));
                 ui.add(egui::Label::new(RichText::new(&q.fingerprint).monospace().size(12.0)).selectable(true));
                 let changed = q.previous.is_some();
                 buttons(ui, |ui| {
                     if changed {
                         // The safe answer is the highlighted one.
-                        if primary(ui, "Não conectar", true).clicked() {
+                        if primary(ui, tr!("Não conectar", "Don't connect"), true).clicked() {
                             answer = Some(HostAnswer::Refuse);
                         }
-                        if secondary(ui, "Aceitar a nova identidade").clicked() {
+                        if secondary(ui, tr!("Aceitar a nova identidade", "Accept the new identity")).clicked() {
                             answer = Some(HostAnswer::Always);
                         }
                     } else {
-                        if primary(ui, "Confiar e conectar", true).clicked() {
+                        if primary(ui, tr!("Confiar e conectar", "Trust and connect"), true).clicked() {
                             answer = Some(HostAnswer::Always);
                         }
-                        if secondary(ui, "Só desta vez").clicked() {
+                        if secondary(ui, tr!("Só desta vez", "Just this once")).clicked() {
                             answer = Some(HostAnswer::Once);
                         }
-                        if secondary(ui, "Cancelar").clicked() {
+                        if secondary(ui, tr!("Cancelar", "Cancel")).clicked() {
                             answer = Some(HostAnswer::Refuse);
                         }
                     }
@@ -367,34 +377,38 @@ impl App {
                     }
                 }
                 buttons(ui, |ui| {
-                    if primary(ui, "Continuar", true).clicked() || enter {
+                    if primary(ui, tr!("Continuar", "Continue"), true).clicked() || enter {
                         let (sender, _) = tokio::sync::oneshot::channel();
                         std::mem::replace(&mut q.answer, sender).send(Some(std::mem::take(values))).ok();
                         then = Then::Close;
                     }
-                    if secondary(ui, "Cancelar").clicked() {
+                    if secondary(ui, tr!("Cancelar", "Cancel")).clicked() {
                         then = Then::Close;
                     }
                 });
             }
             Dialog::SavePassword(tab, password, name) => {
                 let Some(b) = self.tab(*tab).map(|t| t.bookmark.clone()) else { return Then::Close };
-                title(ui, icon::VAULT, ACCENT, "Guardar no cofre?");
+                title(ui, icon::VAULT, ACCENT, tr!("Guardar no cofre?", "Save in the vault?"));
                 ui.label(if b.id == 0 {
-                    format!("A conexão {} e a senha ficam guardadas, criptografadas, para a próxima vez.", b.address())
+                    trf!(
+                        "A conexão {} e a senha ficam guardadas, criptografadas, para a próxima vez.",
+                        "The connection {} and its password are saved, encrypted, for next time.",
+                        b.address()
+                    )
                 } else {
-                    format!("Da próxima vez, {} entra sem perguntar a senha.", b.title())
+                    trf!("Da próxima vez, {} entra sem perguntar a senha.", "Next time, {} signs in without asking for the password.", b.title())
                 });
                 let mut enter = false;
                 if b.name.trim().is_empty() {
                     ui.add_space(4.0);
-                    ui.label("Nome da sessão");
-                    let hint = format!("ex.: Servidor do site (vazio mostra {})", b.title());
+                    ui.label(tr!("Nome da sessão", "Session name"));
+                    let hint = trf!("ex.: Servidor do site (vazio mostra {})", "e.g. Website server (empty shows {})", b.title());
                     let r = ui.add(TextEdit::singleline(name).hint_text(hint).desired_width(f32::INFINITY));
                     enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
                 }
                 buttons(ui, |ui| {
-                    if primary(ui, "Guardar", true).clicked() || enter {
+                    if primary(ui, tr!("Guardar", "Save"), true).clicked() || enter {
                         if let Some(v) = &mut self.vault {
                             let mut saved = v.bookmark(b.id).cloned().unwrap_or(b);
                             saved.auth = AuthKind::Password;
@@ -411,27 +425,27 @@ impl App {
                         self.save_vault();
                         then = Then::Close;
                     }
-                    if secondary(ui, "Agora não").clicked() {
+                    if secondary(ui, tr!("Agora não", "Not now")).clicked() {
                         then = Then::Close;
                     }
                 });
             }
             Dialog::Conflict(_, c) => {
-                title(ui, icon::FILES, YELLOW, "Esse arquivo já existe");
-                ui.label(format!("“{}” já existe no destino. O que fazer?", c.name));
+                title(ui, icon::FILES, YELLOW, tr!("Esse arquivo já existe", "This file already exists"));
+                ui.label(trf!("“{}” já existe no destino. O que fazer?", "“{}” already exists at the destination. What should be done?", c.name));
                 let mut answer = None;
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if primary(ui, "Substituir", true).clicked() {
+                    if primary(ui, tr!("Substituir", "Replace"), true).clicked() {
                         answer = Some(Overwrite::Yes);
                     }
-                    if secondary(ui, "Pular").clicked() {
+                    if secondary(ui, tr!("Pular", "Skip")).clicked() {
                         answer = Some(Overwrite::Skip);
                     }
-                    if secondary(ui, "Substituir todos").clicked() {
+                    if secondary(ui, tr!("Substituir todos", "Replace all")).clicked() {
                         answer = Some(Overwrite::YesToAll);
                     }
-                    if secondary(ui, "Pular todos").clicked() {
+                    if secondary(ui, tr!("Pular todos", "Skip all")).clicked() {
                         answer = Some(Overwrite::SkipAll);
                     }
                 });
@@ -444,45 +458,45 @@ impl App {
             Dialog::Paste(text) => {
                 let lines = text.lines().count();
                 let count = self.tabs.iter().filter(|t| t.multi && t.connected()).count();
-                title(ui, icon::CLIPBOARD_TEXT, YELLOW, "Colar várias linhas?");
-                let place = if self.multi { format!("{count} terminais") } else { "o terminal".into() };
-                let s = if lines == 1 { "linha" } else { "linhas" };
-                ui.label(format!("{lines} {s} para {place}. Cada linha pode ser executada na hora."));
+                title(ui, icon::CLIPBOARD_TEXT, YELLOW, tr!("Colar várias linhas?", "Paste several lines?"));
+                let place = if self.multi { trf!("{count} terminais", "{count} terminals") } else { tr!("o terminal", "the terminal").into() };
+                let s = if lines == 1 { tr!("linha", "line") } else { tr!("linhas", "lines") };
+                ui.label(trf!("{lines} {s} para {place}. Cada linha pode ser executada na hora.", "{lines} {s} to {place}. Each line may run right away."));
                 egui::ScrollArea::both().max_height(180.0).show(ui, |ui| {
                     let preview: String = text.chars().take(4000).collect();
                     ui.label(RichText::new(preview).monospace().size(12.0));
                 });
                 buttons(ui, |ui| {
-                    if primary(ui, "Colar", true).clicked() || (enter && !fresh) {
+                    if primary(ui, tr!("Colar", "Paste"), true).clicked() || (enter && !fresh) {
                         self.deliver(&Input::Paste(std::mem::take(text)));
                         then = Then::Close;
                     }
-                    if secondary(ui, "Cancelar").clicked() {
+                    if secondary(ui, tr!("Cancelar", "Cancel")).clicked() {
                         then = Then::Close;
                     }
                 });
             }
             Dialog::Name(tab, kind, name) => {
                 let (heading, button) = match kind {
-                    NameKind::Tab | NameKind::Saved(_) => ("Nome da sessão", "Salvar"),
-                    NameKind::Folder => ("Nova pasta", "Criar"),
-                    NameKind::File => ("Novo arquivo", "Criar"),
-                    NameKind::Rename(_) => ("Renomear", "Renomear"),
+                    NameKind::Tab | NameKind::Saved(_) => (tr!("Nome da sessão", "Session name"), tr!("Salvar", "Save")),
+                    NameKind::Folder => (tr!("Nova pasta", "New folder"), tr!("Criar", "Create")),
+                    NameKind::File => (tr!("Novo arquivo", "New file"), tr!("Criar", "Create")),
+                    NameKind::Rename(_) => (tr!("Renomear", "Rename"), tr!("Renomear", "Rename")),
                 };
                 title(ui, icon::PENCIL_SIMPLE, ACCENT, heading);
-                let r = ui.add(TextEdit::singleline(name).hint_text("Nome").desired_width(f32::INFINITY));
+                let r = ui.add(TextEdit::singleline(name).hint_text(tr!("Nome", "Name")).desired_width(f32::INFINITY));
                 if fresh {
                     r.request_focus();
                 }
                 let clean = name.trim().to_owned();
                 let is_tab = matches!(kind, NameKind::Tab | NameKind::Saved(_));
                 if is_tab {
-                    let text = "Aparece na aba e na lista de sessões. Deixe vazio para mostrar o endereço.";
+                    let text = tr!("Aparece na aba e na lista de sessões. Deixe vazio para mostrar o endereço.", "Shown on the tab and in the session list. Leave empty to show the address.");
                     ui.label(RichText::new(text).small().color(weak(ui)));
                 }
                 let good = is_tab || !(clean.is_empty() || clean.contains('/') || clean == "." || clean == "..");
                 if !good && !clean.is_empty() {
-                    ui.label(RichText::new("Esse nome não pode ser usado.").color(RED));
+                    ui.label(RichText::new(tr!("Esse nome não pode ser usado.", "This name can't be used.")).color(RED));
                 }
                 buttons(ui, |ui| {
                     if primary(ui, button, good).clicked() || (enter && good) {
@@ -508,70 +522,80 @@ impl App {
                         }
                         then = Then::Close;
                     }
-                    if secondary(ui, "Cancelar").clicked() {
+                    if secondary(ui, tr!("Cancelar", "Cancel")).clicked() {
                         then = Then::Close;
                     }
                 });
             }
             Dialog::Delete(tab, files) => {
-                title(ui, icon::TRASH, RED, "Apagar do servidor?");
+                title(ui, icon::TRASH, RED, tr!("Apagar do servidor?", "Delete from the server?"));
                 let what = match files.as_slice() {
                     [one] => format!("“{}”", sftp::file_name(one)),
-                    many => format!("{} itens", many.len()),
+                    many => trf!("{} itens", "{} items", many.len()),
                 };
-                ui.label(format!("{what} será apagado de vez, com tudo o que houver dentro. Não há lixeira no servidor."));
+                ui.label(trf!(
+                    "{what} será apagado de vez, com tudo o que houver dentro. Não há lixeira no servidor.",
+                    "{what} will be deleted for good, with everything inside it. The server has no trash."
+                ));
                 buttons(ui, |ui| {
-                    if primary(ui, "Apagar", true).clicked() {
+                    if primary(ui, tr!("Apagar", "Delete"), true).clicked() {
                         if let Some(t) = self.tab(*tab) {
                             t.sftp(SftpCommand::Delete(std::mem::take(files)));
                         }
                         then = Then::Close;
                     }
-                    if secondary(ui, "Cancelar").clicked() {
+                    if secondary(ui, tr!("Cancelar", "Cancel")).clicked() {
                         then = Then::Close;
                     }
                 });
             }
             Dialog::RemoveBookmark(id) => {
                 let name = self.vault.as_ref().and_then(|v| v.bookmark(*id)).map(|b| b.title()).unwrap_or_default();
-                title(ui, icon::TRASH, RED, "Apagar esta conexão?");
-                ui.label(format!("“{name}” sai do cofre junto com a senha e a chave guardadas nela."));
+                title(ui, icon::TRASH, RED, tr!("Apagar esta conexão?", "Delete this connection?"));
+                ui.label(trf!(
+                    "“{name}” sai do cofre junto com a senha e a chave guardadas nela.",
+                    "“{name}” is removed from the vault along with the password and key saved in it."
+                ));
                 buttons(ui, |ui| {
-                    if primary(ui, "Apagar", true).clicked() {
+                    if primary(ui, tr!("Apagar", "Delete"), true).clicked() {
                         if let Some(v) = &mut self.vault {
                             v.remove(*id);
                         }
                         self.save_vault();
                         then = Then::Close;
                     }
-                    if secondary(ui, "Cancelar").clicked() {
+                    if secondary(ui, tr!("Cancelar", "Cancel")).clicked() {
                         then = Then::Close;
                     }
                 });
             }
             Dialog::Edited(tab, remote, local) => {
-                title(ui, icon::UPLOAD_SIMPLE, ACCENT, "Enviar as alterações?");
-                ui.label(format!("Você alterou “{}”. Enviar a nova versão para o servidor?", sftp::file_name(remote)));
+                title(ui, icon::UPLOAD_SIMPLE, ACCENT, tr!("Enviar as alterações?", "Upload the changes?"));
+                ui.label(trf!(
+                    "Você alterou “{}”. Enviar a nova versão para o servidor?",
+                    "You changed “{}”. Upload the new version to the server?",
+                    sftp::file_name(remote)
+                ));
                 buttons(ui, |ui| {
-                    if primary(ui, "Enviar", true).clicked() {
+                    if primary(ui, tr!("Enviar", "Upload"), true).clicked() {
                         if let Some(t) = self.tab(*tab) {
                             t.sftp(SftpCommand::Replace { file: local.clone(), to: remote.clone() });
                         }
                         then = Then::Close;
                     }
-                    if secondary(ui, "Agora não").clicked() {
+                    if secondary(ui, tr!("Agora não", "Not now")).clicked() {
                         then = Then::Close;
                     }
                 });
             }
             Dialog::CloseBusy(tab) => {
-                title(ui, icon::WARNING, YELLOW, "Há uma transferência em andamento");
-                ui.label("Fechar esta aba cancela a transferência.");
+                title(ui, icon::WARNING, YELLOW, tr!("Há uma transferência em andamento", "A transfer is in progress"));
+                ui.label(tr!("Fechar esta aba cancela a transferência.", "Closing this tab cancels the transfer."));
                 buttons(ui, |ui| {
-                    if primary(ui, "Continuar transferindo", true).clicked() {
+                    if primary(ui, tr!("Continuar transferindo", "Keep transferring"), true).clicked() {
                         then = Then::Close;
                     }
-                    if secondary(ui, "Fechar assim mesmo").clicked() {
+                    if secondary(ui, tr!("Fechar assim mesmo", "Close anyway")).clicked() {
                         if let Some(t) = self.tab_mut(*tab) {
                             for t in t.files.transfers.drain(..) {
                                 t.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -583,21 +607,21 @@ impl App {
                 });
             }
             Dialog::Leave(open) => {
-                title(ui, icon::WARNING, YELLOW, "Sair do programa?");
-                let s = if *open == 1 { "Há uma conexão aberta" } else { "Há conexões abertas" };
-                ui.label(format!("{s} ({open}). Sair encerra tudo o que estiver rodando nelas."));
+                title(ui, icon::WARNING, YELLOW, tr!("Sair do programa?", "Quit the program?"));
+                let s = if *open == 1 { tr!("Há uma conexão aberta", "There is an open connection") } else { tr!("Há conexões abertas", "There are open connections") };
+                ui.label(trf!("{s} ({open}). Sair encerra tudo o que estiver rodando nelas.", "{s} ({open}). Quitting ends everything running in them."));
                 buttons(ui, |ui| {
-                    if primary(ui, "Sair", true).clicked() {
+                    if primary(ui, tr!("Sair", "Quit"), true).clicked() {
                         self.leave(ui.ctx());
                         then = Then::Close;
                     }
-                    if secondary(ui, "Ficar").clicked() {
+                    if secondary(ui, tr!("Ficar", "Stay")).clicked() {
                         then = Then::Close;
                     }
                 });
             }
             Dialog::Help => {
-                title(ui, icon::KEYBOARD, ACCENT, "Atalhos de teclado");
+                title(ui, icon::KEYBOARD, ACCENT, tr!("Atalhos de teclado", "Keyboard shortcuts"));
                 egui::Grid::new("keys").num_columns(2).spacing([24.0, 6.0]).striped(true).show(ui, |ui| {
                     for (what, keys) in SHORTCUTS {
                         ui.label(*what);
@@ -605,10 +629,10 @@ impl App {
                         ui.end_row();
                     }
                 });
-                let tip = "Selecionar no terminal já copia; o botão direito cola. Arraste arquivos para a janela para enviá-los.";
+                let tip = tr!("Selecionar no terminal já copia; o botão direito cola. Arraste arquivos para a janela para enviá-los.", "Selecting in the terminal copies; right-click pastes. Drag files onto the window to upload them.");
                 ui.label(RichText::new(tip).color(weak(ui)));
                 buttons(ui, |ui| {
-                    if primary(ui, "Fechar", true).clicked() || (enter && !fresh) {
+                    if primary(ui, tr!("Fechar", "Close"), true).clicked() || (enter && !fresh) {
                         then = Then::Close;
                     }
                 });
@@ -620,7 +644,7 @@ impl App {
     fn editor(&mut self, ui: &mut Ui, e: &mut Editor, fresh: bool) -> Then {
         ui.set_width(480.0);
         let mut then = Then::Stay;
-        title(ui, icon::PLUGS_CONNECTED, ACCENT, if e.b.id == 0 { "Nova sessão SSH" } else { "Editar a sessão" });
+        title(ui, icon::PLUGS_CONNECTED, ACCENT, if e.b.id == 0 { tr!("Nova sessão SSH", "New SSH session") } else { tr!("Editar a sessão", "Edit session") });
         let (folders, others) = match &self.vault {
             Some(v) => {
                 let mut f: Vec<String> = v.data.bookmarks.iter().map(|b| b.folder.clone()).filter(|f| !f.is_empty()).collect();
@@ -634,52 +658,52 @@ impl App {
         };
         let wide = 330.0;
         egui::Grid::new("editor").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-            ui.label("Nome da sessão");
-            let r = ui.add(TextEdit::singleline(&mut e.b.name).hint_text("ex.: Servidor do site").desired_width(wide));
+            ui.label(tr!("Nome da sessão", "Session name"));
+            let r = ui.add(TextEdit::singleline(&mut e.b.name).hint_text(tr!("ex.: Servidor do site", "e.g. Website server")).desired_width(wide));
             if fresh {
                 r.request_focus();
             }
             ui.end_row();
-            ui.label("Servidor *");
+            ui.label(tr!("Servidor *", "Server *"));
             ui.horizontal(|ui| {
-                ui.add(TextEdit::singleline(&mut e.b.host).hint_text("endereço ou IP").desired_width(210.0));
-                ui.label("Porta");
+                ui.add(TextEdit::singleline(&mut e.b.host).hint_text(tr!("endereço ou IP", "address or IP")).desired_width(210.0));
+                ui.label(tr!("Porta", "Port"));
                 ui.add(TextEdit::singleline(&mut e.port).desired_width(58.0));
             });
             ui.end_row();
-            ui.label("Usuário");
-            ui.add(TextEdit::singleline(&mut e.b.user).hint_text("se vazio, pergunta ao conectar").desired_width(wide));
+            ui.label(tr!("Usuário", "User"));
+            ui.add(TextEdit::singleline(&mut e.b.user).hint_text(tr!("se vazio, pergunta ao conectar", "if empty, asks when connecting")).desired_width(wide));
             ui.end_row();
-            ui.label("Entrar com");
+            ui.label(tr!("Entrar com", "Sign in with"));
             ui.horizontal(|ui| {
-                ui.radio_value(&mut e.b.auth, AuthKind::Password, "Senha");
-                ui.radio_value(&mut e.b.auth, AuthKind::Key, "Chave privada");
-                ui.radio_value(&mut e.b.auth, AuthKind::Ask, "Perguntar sempre");
+                ui.radio_value(&mut e.b.auth, AuthKind::Password, tr!("Senha", "Password"));
+                ui.radio_value(&mut e.b.auth, AuthKind::Key, tr!("Chave privada", "Private key"));
+                ui.radio_value(&mut e.b.auth, AuthKind::Ask, tr!("Perguntar sempre", "Always ask"));
             });
             ui.end_row();
             match e.b.auth {
                 AuthKind::Password => {
-                    ui.label("Senha");
+                    ui.label(tr!("Senha", "Password"));
                     ui.horizontal(|ui| {
                         let edit = TextEdit::singleline(&mut e.b.password)
                             .password(!e.show_password)
-                            .hint_text("se vazia, pergunta ao conectar")
+                            .hint_text(tr!("se vazia, pergunta ao conectar", "if empty, asks when connecting"))
                             .desired_width(wide - 32.0);
                         ui.add(edit);
                         let eye = if e.show_password { icon::EYE_SLASH } else { icon::EYE };
-                        if theme::icon_button(ui, eye, None, "Mostrar a senha").clicked() {
+                        if theme::icon_button(ui, eye, None, tr!("Mostrar a senha", "Show the password")).clicked() {
                             e.show_password = !e.show_password;
                         }
                     });
                     ui.end_row();
                 }
                 AuthKind::Key => {
-                    ui.label("Chave");
+                    ui.label(tr!("Chave", "Key"));
                     ui.horizontal(|ui| {
                         // From the vault, called by its session's name, or from a file.
                         let keys = self.vault.as_ref().map(|v| v.keys()).unwrap_or_default();
                         let current = if e.b.key_text.is_empty() {
-                            "Escolher do cofre".to_owned()
+                            tr!("Escolher do cofre", "Choose from the vault").to_owned()
                         } else {
                             let known = self.vault.as_ref().and_then(|v| v.key_name(&e.b.key_text));
                             known.unwrap_or_else(|| e.b.key_name.clone())
@@ -687,7 +711,7 @@ impl App {
                         let mut chosen = None;
                         egui::ComboBox::from_id_salt("key").width(170.0).truncate().selected_text(&current).show_ui(ui, |ui| {
                             if keys.is_empty() {
-                                ui.label(RichText::new("Nenhuma chave no cofre ainda").color(weak(ui)));
+                                ui.label(RichText::new(tr!("Nenhuma chave no cofre ainda", "No keys in the vault yet")).color(weak(ui)));
                             }
                             for (id, name) in keys {
                                 if ui.selectable_label(name == current, format!("{}  {name}", icon::KEY)).clicked() {
@@ -701,18 +725,18 @@ impl App {
                             e.b.passphrase = from.passphrase.clone();
                             e.error.clear();
                         }
-                        if ui.button(format!("{}  Usar arquivo…", icon::FILE)).clicked() {
-                            let file = rfd::AsyncFileDialog::new().set_title("Arquivo da chave privada").pick_file();
+                        if ui.button(format!("{}  {}", icon::FILE, tr!("Usar arquivo…", "Use a file…"))).clicked() {
+                            let file = rfd::AsyncFileDialog::new().set_title(tr!("Arquivo da chave privada", "Private key file")).pick_file();
                             self.pick(ui.ctx(), async move {
                                 let file = file.await?;
                                 let name = file.file_name();
                                 let size = std::fs::metadata(file.path()).map(|m| m.len()).unwrap_or(0);
                                 if size > 256 * 1024 {
-                                    return Some(Message::Error("Esse arquivo é grande demais para ser uma chave.".into()));
+                                    return Some(Message::Error(tr!("Esse arquivo é grande demais para ser uma chave.", "This file is too big to be a key.").into()));
                                 }
                                 Some(match std::fs::read_to_string(file.path()) {
                                     Ok(text) => Message::KeyPicked { name, text },
-                                    Err(_) => Message::Error("Esse arquivo não parece ser uma chave privada.".into()),
+                                    Err(_) => Message::Error(tr!("Esse arquivo não parece ser uma chave privada.", "This file doesn't look like a private key.").into()),
                                 })
                             });
                         }
@@ -721,22 +745,22 @@ impl App {
                         }
                     });
                     ui.end_row();
-                    ui.label("Frase da chave");
+                    ui.label(tr!("Frase da chave", "Passphrase"));
                     let edit = TextEdit::singleline(&mut e.b.passphrase)
                         .password(true)
-                        .hint_text("só se a chave tiver uma")
+                        .hint_text(tr!("só se a chave tiver uma", "only if the key has one"))
                         .desired_width(wide);
                     ui.add(edit);
                     ui.end_row();
                 }
                 AuthKind::Ask => {}
             }
-            ui.label("Pasta");
+            ui.label(tr!("Pasta", "Folder"));
             ui.horizontal(|ui| {
-                ui.add(TextEdit::singleline(&mut e.b.folder).hint_text("ex.: Clientes/Produção").desired_width(wide - 32.0));
+                ui.add(TextEdit::singleline(&mut e.b.folder).hint_text(tr!("ex.: Clientes/Produção", "e.g. Clients/Production")).desired_width(wide - 32.0));
                 ui.menu_button(icon::CARET_DOWN, |ui| {
                     if folders.is_empty() {
-                        ui.label(RichText::new("Nenhuma pasta ainda").color(weak(ui)));
+                        ui.label(RichText::new(tr!("Nenhuma pasta ainda", "No folders yet")).color(weak(ui)));
                     }
                     for f in folders {
                         if ui.button(&f).clicked() {
@@ -748,24 +772,27 @@ impl App {
             ui.end_row();
         });
         ui.add_space(4.0);
-        egui::CollapsingHeader::new("Mais opções").default_open(e.b.jump.is_some() || !e.b.command.is_empty()).show(ui, |ui| {
+        egui::CollapsingHeader::new(tr!("Mais opções", "More options"))
+            .id_salt("more-options")
+            .default_open(e.b.jump.is_some() || !e.b.command.is_empty())
+            .show(ui, |ui| {
             egui::Grid::new("editor-more").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-                ui.label("Servidor de salto");
-                let current = others.iter().find(|o| Some(o.0) == e.b.jump).map_or("nenhum", |o| o.1.as_str());
+                ui.label(tr!("Servidor de salto", "Jump host"));
+                let current = others.iter().find(|o| Some(o.0) == e.b.jump).map_or(tr!("nenhum", "none"), |o| o.1.as_str());
                 egui::ComboBox::from_id_salt("jump").width(300.0).selected_text(current).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut e.b.jump, None, "nenhum");
+                    ui.selectable_value(&mut e.b.jump, None, tr!("nenhum", "none"));
                     for (id, name) in &others {
                         ui.selectable_value(&mut e.b.jump, Some(*id), name);
                     }
                 });
                 ui.end_row();
-                ui.label("Ao entrar, executar");
-                ui.add(TextEdit::singleline(&mut e.b.command).hint_text("um comando, opcional").desired_width(300.0));
+                ui.label(tr!("Ao entrar, executar", "Run on sign-in"));
+                ui.add(TextEdit::singleline(&mut e.b.command).hint_text(tr!("um comando, opcional", "a command, optional")).desired_width(300.0));
                 ui.end_row();
-                ui.label("Pasta inicial");
-                ui.add(TextEdit::singleline(&mut e.b.remote_dir).hint_text("do navegador de arquivos").desired_width(300.0));
+                ui.label(tr!("Pasta inicial", "Start folder"));
+                ui.add(TextEdit::singleline(&mut e.b.remote_dir).hint_text(tr!("do navegador de arquivos", "for the file browser")).desired_width(300.0));
                 ui.end_row();
-                ui.label("Anotações");
+                ui.label(tr!("Anotações", "Notes"));
                 ui.add(TextEdit::multiline(&mut e.b.notes).desired_rows(2).desired_width(300.0));
                 ui.end_row();
             });
@@ -775,9 +802,9 @@ impl App {
         }
         buttons(ui, |ui| {
             // A session saved from its own tab is already connected.
-            let connect = e.from_tab.is_none() && primary(ui, "Salvar e conectar", true).clicked();
-            let save = if e.from_tab.is_some() { primary(ui, "Salvar", true) } else { secondary(ui, "Salvar") }.clicked();
-            if secondary(ui, "Cancelar").clicked() {
+            let connect = e.from_tab.is_none() && primary(ui, tr!("Salvar e conectar", "Save and connect"), true).clicked();
+            let save = if e.from_tab.is_some() { primary(ui, tr!("Salvar", "Save"), true) } else { secondary(ui, tr!("Salvar", "Save")) }.clicked();
+            if secondary(ui, tr!("Cancelar", "Cancel")).clicked() {
                 then = Then::Close;
             }
             if save || connect {
@@ -806,36 +833,40 @@ impl App {
         ui.set_width(480.0);
         let mut then = Then::Stay;
         let enter = ui.input(|i| i.key_pressed(Key::Enter));
-        title(ui, icon::VAULT, ACCENT, "Vault da empresa");
+        title(ui, icon::VAULT, ACCENT, tr!("Vault da empresa", "The company's Vault"));
         if let Some(session) = &self.company.session {
-            ui.label(format!("Você entrou como {} em {}.", session.who(), f.c.address));
-            ui.label(RichText::new("Os servidores liberados para você aparecem na lista de sessões.").color(weak(ui)));
+            ui.label(trf!("Você entrou como {} em {}.", "You are signed in as {} at {}.", session.who(), f.c.address));
+            ui.label(RichText::new(tr!("Os servidores liberados para você aparecem na lista de sessões.", "The servers you have access to appear in the session list.")).color(weak(ui)));
             buttons(ui, |ui| {
-                if primary(ui, "Fechar", true).clicked() {
+                if primary(ui, tr!("Fechar", "Close"), true).clicked() {
                     then = Then::Close;
                 }
-                if secondary(ui, "Sair do Vault").clicked() {
+                if secondary(ui, tr!("Sair do Vault", "Sign out of the Vault")).clicked() {
                     self.actions.push(Action::CompanyLeave);
                     then = Then::Close;
                 }
             });
             return then;
         }
-        let text = "Entre com a sua conta para ver os servidores liberados para você. O Vault assina cada acesso \
-                    por alguns minutos: nenhuma chave de servidor passa por aqui.";
+        let text = tr!(
+            "Entre com a sua conta para ver os servidores liberados para você. O Vault assina cada acesso \
+             por alguns minutos: nenhuma chave de servidor passa por aqui.",
+            "Sign in with your account to see the servers you have access to. The Vault signs each access \
+             for a few minutes: no server key passes through here."
+        );
         ui.label(RichText::new(text).color(weak(ui)));
         ui.add_space(6.0);
         let busy = self.company.busy;
         let wide = 330.0;
         ui.add_enabled_ui(!busy, |ui| {
             egui::Grid::new("company").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-                ui.label("Endereço *");
-                let r = ui.add(TextEdit::singleline(&mut f.c.address).hint_text("https://vault.empresa:8200").desired_width(wide));
+                ui.label(tr!("Endereço *", "Address *"));
+                let r = ui.add(TextEdit::singleline(&mut f.c.address).hint_text(tr!("https://vault.empresa:8200", "https://vault.company:8200")).desired_width(wide));
                 if fresh && !f.known {
                     r.request_focus();
                 }
                 ui.end_row();
-                ui.label("Entrar com");
+                ui.label(tr!("Entrar com", "Sign in with"));
                 egui::ComboBox::from_id_salt("company-method").width(wide).selected_text(f.c.method.label()).show_ui(ui, |ui| {
                     for (method, label) in Method::ALL {
                         ui.selectable_value(&mut f.c.method, method, label);
@@ -843,16 +874,16 @@ impl App {
                 });
                 ui.end_row();
                 if matches!(f.c.method, Method::Userpass | Method::Ldap) {
-                    ui.label("Usuário *");
+                    ui.label(tr!("Usuário *", "User *"));
                     ui.add(TextEdit::singleline(&mut f.c.user).desired_width(wide));
                     ui.end_row();
                 }
                 if f.c.method == Method::Oidc {
                     ui.label("");
-                    ui.label(RichText::new("A página de entrada da empresa abre no navegador.").color(weak(ui)));
+                    ui.label(RichText::new(tr!("A página de entrada da empresa abre no navegador.", "The company's sign-in page opens in the browser.")).color(weak(ui)));
                 } else {
-                    ui.label(if f.c.method == Method::Token { "Token *" } else { "Senha *" });
-                    let edit = TextEdit::singleline(&mut *f.secret).password(true).hint_text("não é guardado no computador").desired_width(wide);
+                    ui.label(if f.c.method == Method::Token { "Token *" } else { tr!("Senha *", "Password *") });
+                    let edit = TextEdit::singleline(&mut *f.secret).password(true).hint_text(tr!("não é guardado no computador", "not saved on this computer")).desired_width(wide);
                     let r = ui.add(edit);
                     if fresh && f.known {
                         r.request_focus();
@@ -861,11 +892,13 @@ impl App {
                 ui.end_row();
             });
             if f.c.address.trim().to_lowercase().starts_with("http://") {
-                let text = format!("{}  Sem https, a sua senha passa pela rede sem proteção.", icon::WARNING);
+                let text = format!("{}  {}", icon::WARNING, tr!("Sem https, a sua senha passa pela rede sem proteção.", "Without https, your password crosses the network unprotected."));
                 ui.label(RichText::new(text).color(YELLOW));
             }
             ui.add_space(4.0);
-            egui::CollapsingHeader::new("Configuração (peça ao administrador do Vault)").default_open(!f.known).show(ui, |ui| {
+            let setup = tr!("Configuração (peça ao administrador do Vault)", "Configuration (ask the Vault administrator)");
+            // A fixed id, so changing the language keeps it open or closed.
+            egui::CollapsingHeader::new(setup).id_salt("company-setup").default_open(!f.known).show(ui, |ui| {
                 egui::Grid::new("company-more").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
                     let usual = company::Config::default();
                     let login = f.c.method.usual_mount();
@@ -874,20 +907,20 @@ impl App {
                         ui.add(TextEdit::singleline(value).hint_text(hint).desired_width(270.0));
                         ui.end_row();
                     };
-                    row("Lista de servidores", &mut f.c.servers, &usual.servers);
-                    row("Assinatura SSH", &mut f.c.ssh_mount, &usual.ssh_mount);
-                    row("Função que assina", &mut f.c.ssh_role, &usual.ssh_role);
+                    row(tr!("Lista de servidores", "Server list"), &mut f.c.servers, &usual.servers);
+                    row(tr!("Assinatura SSH", "SSH signing"), &mut f.c.ssh_mount, &usual.ssh_mount);
+                    row(tr!("Função que assina", "Signing role"), &mut f.c.ssh_role, &usual.ssh_role);
                     if f.c.method != Method::Token {
-                        row("Caminho do login", &mut f.c.mount, login);
+                        row(tr!("Caminho do login", "Login path"), &mut f.c.mount, login);
                     }
                     if f.c.method == Method::Oidc {
-                        row("Função do login", &mut f.c.oidc_role, "vazio usa a padrão");
+                        row(tr!("Função do login", "Login role"), &mut f.c.oidc_role, tr!("vazio usa a padrão", "empty uses the default"));
                     }
-                    row("Namespace", &mut f.c.namespace, "só no Vault Enterprise");
-                    ui.label("Certificado");
+                    row("Namespace", &mut f.c.namespace, tr!("só no Vault Enterprise", "Vault Enterprise only"));
+                    ui.label(tr!("Certificado", "Certificate"));
                     ui.horizontal(|ui| {
-                        if ui.button(format!("{}  Escolher arquivo…", icon::FILE)).clicked() {
-                            let file = rfd::AsyncFileDialog::new().set_title("Certificado da empresa (PEM)").pick_file();
+                        if ui.button(format!("{}  {}", icon::FILE, tr!("Escolher arquivo…", "Choose a file…"))).clicked() {
+                            let file = rfd::AsyncFileDialog::new().set_title(tr!("Certificado da empresa (PEM)", "Company certificate (PEM)")).pick_file();
                             self.pick(ui.ctx(), async move {
                                 let file = file.await?;
                                 let small = std::fs::metadata(file.path()).is_ok_and(|m| m.len() <= 1024 * 1024);
@@ -896,10 +929,10 @@ impl App {
                             });
                         }
                         if f.c.ca.is_empty() {
-                            ui.label(RichText::new("o deste computador").color(weak(ui)));
+                            ui.label(RichText::new(tr!("o deste computador", "this computer's")).color(weak(ui)));
                         } else {
                             ui.label(RichText::new(icon::CHECK_CIRCLE).color(GREEN));
-                            if theme::icon_button(ui, icon::X, None, "Usar os certificados deste computador").clicked() {
+                            if theme::icon_button(ui, icon::X, None, tr!("Usar os certificados deste computador", "Use this computer's certificates")).clicked() {
                                 f.c.ca.clear();
                             }
                         }
@@ -907,7 +940,7 @@ impl App {
                     ui.end_row();
                     if f.known {
                         ui.label("");
-                        if ui.button("Esquecer este Vault").clicked() {
+                        if ui.button(tr!("Esquecer este Vault", "Forget this Vault")).clicked() {
                             if let Some(v) = &mut self.vault {
                                 v.data.company = Default::default();
                             }
@@ -924,11 +957,11 @@ impl App {
             ui.label(RichText::new(sentence(error)).color(RED));
         }
         buttons(ui, |ui| {
-            if (primary(ui, "Entrar", !busy).clicked() || enter) && !busy {
+            if (primary(ui, tr!("Entrar", "Sign in"), !busy).clicked() || enter) && !busy {
                 f.error.clear();
                 match f.c.check() {
                     Ok(_) if f.c.method != Method::Oidc && f.secret.is_empty() => {
-                        f.error = if f.c.method == Method::Token { "Cole o token." } else { "Digite a senha." }.into();
+                        f.error = if f.c.method == Method::Token { tr!("Cole o token.", "Paste the token.") } else { tr!("Digite a senha.", "Type the password.") }.into();
                     }
                     Ok(config) => {
                         f.c = config.clone();
@@ -941,11 +974,11 @@ impl App {
                     Err(e) => f.error = e,
                 }
             }
-            if secondary(ui, "Cancelar").clicked() {
+            if secondary(ui, tr!("Cancelar", "Cancel")).clicked() {
                 then = Then::Close;
             }
             if busy {
-                let text = if f.c.method == Method::Oidc { "Esperando o navegador…" } else { "Entrando…" };
+                let text = if f.c.method == Method::Oidc { tr!("Esperando o navegador…", "Waiting for the browser…") } else { tr!("Entrando…", "Signing in…") };
                 ui.label(text);
                 ui.spinner();
             }
@@ -956,56 +989,94 @@ impl App {
     fn settings_dialog(&mut self, ui: &mut Ui, change: &mut PasswordChange) -> Then {
         ui.set_width(480.0);
         let mut then = Then::Stay;
-        title(ui, icon::GEAR_SIX, ACCENT, "Ajustes");
+        title(ui, icon::GEAR_SIX, ACCENT, tr!("Ajustes", "Settings"));
         let before = self.settings.clone();
         egui::ScrollArea::vertical().max_height((ui.ctx().content_rect().height() - 190.0).max(200.0)).show(ui, |ui| {
             ui.set_width(470.0);
+            // Per computer, not in the vault: kept by `i18n::choose` in a file of its own.
+            let current = *change.language.get_or_insert_with(i18n::choice);
+            let mut picked = None;
+            ui.horizontal(|ui| {
+                ui.label(tr!("Idioma", "Language"));
+                let auto = tr!("Automático (o do sistema)", "Automatic (the system's)");
+                let shown = match current {
+                    Choice::Auto => auto,
+                    Choice::Pinned(lang) => lang.name(),
+                };
+                egui::ComboBox::from_id_salt("language").width(220.0).selected_text(shown).show_ui(ui, |ui| {
+                    let options = [(Choice::Auto, auto), (Choice::Pinned(Lang::Pt), Lang::Pt.name()), (Choice::Pinned(Lang::En), Lang::En.name())];
+                    for (choice, label) in options {
+                        if ui.selectable_label(choice == current, label).clicked() && choice != current {
+                            picked = Some(choice);
+                        }
+                    }
+                });
+            });
+            if let Some(choice) = picked {
+                change.language = Some(choice);
+                if let Err(e) = i18n::choose(choice) {
+                    self.say(trf!(
+                        "O idioma mudou, mas não foi possível guardá-lo para a próxima vez: {e}",
+                        "The language changed, but it couldn't be saved for next time: {e}"
+                    ));
+                }
+                ui.ctx().request_repaint();
+            }
+            ui.add_space(6.0);
             let s = &mut self.settings;
             ui.strong("Terminal");
             ui.horizontal(|ui| {
-                ui.label("Tamanho da letra");
+                ui.label(tr!("Tamanho da letra", "Font size"));
                 ui.add(egui::DragValue::new(&mut s.font_size).range(6.0..=120.0).speed(0.2).fixed_decimals(0));
-                ui.label("Linhas guardadas");
+                ui.label(tr!("Linhas guardadas", "Scrollback lines"));
                 ui.add(egui::DragValue::new(&mut s.scrollback).range(60..=360_000).speed(500.0));
             });
-            ui.checkbox(&mut s.copy_on_select, "Copiar ao selecionar com o mouse");
-            ui.checkbox(&mut s.right_click_paste, "Colar com o botão direito ou do meio");
-            ui.checkbox(&mut s.ctrl_v_pastes, "Ctrl+V também cola");
-            ui.checkbox(&mut s.confirm_multiline_paste, "Perguntar antes de colar várias linhas");
+            ui.checkbox(&mut s.copy_on_select, tr!("Copiar ao selecionar com o mouse", "Copy on mouse selection"));
+            ui.checkbox(&mut s.right_click_paste, tr!("Colar com o botão direito ou do meio", "Paste with the right or middle button"));
+            ui.checkbox(&mut s.ctrl_v_pastes, tr!("Ctrl+V também cola", "Ctrl+V also pastes"));
+            ui.checkbox(&mut s.confirm_multiline_paste, tr!("Perguntar antes de colar várias linhas", "Ask before pasting several lines"));
             ui.add_space(6.0);
-            ui.strong("Conexão e arquivos");
-            ui.checkbox(&mut s.keepalive, "Manter a conexão viva (um sinal a cada 60 segundos)");
-            ui.checkbox(&mut s.keep_dates, "Manter a data dos arquivos ao transferir");
-            ui.checkbox(&mut s.show_hidden, "Mostrar arquivos ocultos");
+            ui.strong(tr!("Conexão e arquivos", "Connection and files"));
+            ui.checkbox(&mut s.keepalive, tr!("Manter a conexão viva (um sinal a cada 60 segundos)", "Keep the connection alive (a signal every 60 seconds)"));
+            ui.checkbox(&mut s.keep_dates, tr!("Manter a data dos arquivos ao transferir", "Keep file dates when transferring"));
+            ui.checkbox(&mut s.show_hidden, tr!("Mostrar arquivos ocultos", "Show hidden files"));
             ui.add_space(6.0);
-            ui.strong("Saída das sessões");
-            ui.checkbox(&mut s.record, "Salvar em arquivo a saída de cada sessão");
+            ui.strong(tr!("Saída das sessões", "Session output"));
+            ui.checkbox(&mut s.record, tr!("Salvar em arquivo a saída de cada sessão", "Save each session's output to a file"));
             let mut act = None;
             ui.add_enabled_ui(s.record, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Pasta");
+                    ui.label(tr!("Pasta", "Folder"));
                     let usual = record::usual_folder().display().to_string();
                     ui.add(TextEdit::singleline(&mut s.record_folder).hint_text(usual).desired_width(270.0));
-                    if ui.button("Escolher…").clicked() {
+                    if ui.button(tr!("Escolher…", "Choose…")).clicked() {
                         act = Some(Folder::Pick);
                     }
-                    if theme::icon_button(ui, icon::FOLDER_OPEN, None, "Abrir a pasta").clicked() {
+                    if theme::icon_button(ui, icon::FOLDER_OPEN, None, tr!("Abrir a pasta", "Open the folder")).clicked() {
                         act = Some(Folder::Show);
                     }
                 });
                 let place = record::folder(&s.record_folder);
                 if place.is_none() {
-                    let text = format!("Essa pasta não vale neste computador; será usada {}.", record::usual_folder().display());
+                    let text = trf!(
+                        "Essa pasta não vale neste computador; será usada {}.",
+                        "This folder isn't valid on this computer; {} will be used.",
+                        record::usual_folder().display()
+                    );
                     ui.label(RichText::new(text).small().color(YELLOW));
                 }
-                let text = "Um arquivo por sessão, como Servidor-20261231-235959.log. É texto comum, sem criptografia: \
-                            tudo o que aparece no terminal fica legível nele.";
+                let text = tr!(
+                    "Um arquivo por sessão, como Servidor-20261231-235959.log. É texto comum, sem criptografia: \
+                     tudo o que aparece no terminal fica legível nele.",
+                    "One file per session, like Server-20261231-235959.log. It is plain text, not encrypted: \
+                     everything shown in the terminal can be read in it."
+                );
                 ui.label(RichText::new(text).small().color(weak(ui)));
             });
             let folder = record::folder(&s.record_folder).unwrap_or_else(record::usual_folder);
             match act {
                 Some(Folder::Pick) => {
-                    let mut dialog = rfd::AsyncFileDialog::new().set_title("Salvar a saída das sessões em qual pasta?");
+                    let mut dialog = rfd::AsyncFileDialog::new().set_title(tr!("Salvar a saída das sessões em qual pasta?", "Save session output in which folder?"));
                     if folder.is_dir() {
                         dialog = dialog.set_directory(&folder);
                     }
@@ -1015,63 +1086,63 @@ impl App {
                 Some(Folder::Show) => {
                     let opened = std::fs::create_dir_all(&folder).and_then(|()| open::that_detached(&folder));
                     if let Err(e) = opened {
-                        self.say(format!("Não foi possível abrir a pasta: {e}"));
+                        self.say(trf!("Não foi possível abrir a pasta: {e}", "Couldn't open the folder: {e}"));
                     }
                 }
                 None => {}
             }
             let s = &mut self.settings;
             ui.add_space(6.0);
-            ui.strong("Cofre");
+            ui.strong(tr!("Cofre", "Vault"));
             ui.horizontal(|ui| {
-                ui.label("Bloquear sozinho depois de");
+                ui.label(tr!("Bloquear sozinho depois de", "Lock automatically after"));
                 ui.add(egui::DragValue::new(&mut s.lock_minutes).range(0..=240));
-                ui.label(if s.lock_minutes == 0 { "minutos (desligado)" } else { "minutos sem uso" });
+                ui.label(if s.lock_minutes == 0 { tr!("minutos (desligado)", "minutes (off)") } else { tr!("minutos sem uso", "minutes idle") });
             });
             ui.horizontal(|ui| {
-                if ui.button(format!("{}  Exportar o cofre…", icon::EXPORT)).clicked() {
-                    let name = format!("mao-sshclient-cofre-{}.json", chrono::Local::now().format("%Y%m%d"));
+                if ui.button(format!("{}  {}", icon::EXPORT, tr!("Exportar o cofre…", "Export the vault…"))).clicked() {
+                    let name = trf!("mao-sshclient-cofre-{}.json", "mao-sshclient-vault-{}.json", chrono::Local::now().format("%Y%m%d"));
                     let file = rfd::AsyncFileDialog::new()
-                        .set_title("Exportar o cofre")
-                        .add_filter("Cofre", &["json"])
+                        .set_title(tr!("Exportar o cofre", "Export the vault"))
+                        .add_filter(tr!("Cofre", "Vault"), &["json"])
                         .set_file_name(name)
                         .save_file();
                     self.pick(ui.ctx(), async move { file.await.map(|f| Message::VaultExport(f.path().to_owned())) });
                 }
-                if ui.button(format!("{}  Importar um cofre…", icon::DOWNLOAD_SIMPLE)).clicked() {
+                if ui.button(format!("{}  {}", icon::DOWNLOAD_SIMPLE, tr!("Importar um cofre…", "Import a vault…"))).clicked() {
                     self.pick_vault(ui.ctx());
                 }
             });
-            ui.label(RichText::new("O arquivo exportado continua criptografado e abre com a senha mestra de agora.").small().color(weak(ui)));
-            ui.collapsing("Trocar a senha mestra", |ui| {
+            ui.label(RichText::new(tr!("O arquivo exportado continua criptografado e abre com a senha mestra de agora.", "The exported file stays encrypted and opens with the current master password.")).small().color(weak(ui)));
+            egui::CollapsingHeader::new(tr!("Trocar a senha mestra", "Change the master password")).id_salt("password").show(ui, |ui| {
                 for (value, hint) in [
-                    (&mut change.current, "Senha atual"),
-                    (&mut change.new, "Nova senha"),
-                    (&mut change.again, "Repita a nova senha"),
+                    (&mut change.current, tr!("Senha atual", "Current password")),
+                    (&mut change.new, tr!("Nova senha", "New password")),
+                    (&mut change.again, tr!("Repita a nova senha", "Repeat the new password")),
                 ] {
                     ui.add(TextEdit::singleline(value).password(true).hint_text(hint).desired_width(280.0));
                 }
-                if ui.button("Trocar").clicked() {
+                if ui.button(tr!("Trocar", "Change")).clicked() {
                     change.result = Some(self.change_password(&change.current, &change.new, &change.again));
                     if matches!(change.result, Some(Ok(()))) {
                         (change.current, change.new, change.again) = Default::default();
                     }
                 }
                 match &change.result {
-                    Some(Ok(())) => drop(ui.label(RichText::new("Senha trocada.").color(GREEN))),
+                    Some(Ok(())) => drop(ui.label(RichText::new(tr!("Senha trocada.", "Password changed.")).color(GREEN))),
                     Some(Err(e)) => drop(ui.label(RichText::new(e).color(RED))),
                     None => {}
                 }
             });
             let mut forget = None;
-            ui.collapsing("Servidores conhecidos", |ui| {
+            egui::CollapsingHeader::new(tr!("Servidores conhecidos", "Known servers")).id_salt("known-hosts").show(ui, |ui| {
                 let hosts = self.vault.as_ref().map(|v| v.data.known_hosts.as_slice()).unwrap_or_default();
                 if hosts.is_empty() {
-                    ui.label(RichText::new("Nenhum ainda.").color(weak(ui)));
+                    ui.label(RichText::new(tr!("Nenhum ainda.", "None yet.")).color(weak(ui)));
                 }
                 for (i, h) in hosts.iter().enumerate() {
                     ui.horizontal(|ui| {
-                        if theme::icon_button(ui, icon::TRASH, Some(RED), "Esquecer a identidade deste servidor").clicked() {
+                        if theme::icon_button(ui, icon::TRASH, Some(RED), tr!("Esquecer a identidade deste servidor", "Forget this server's identity")).clicked() {
                             forget = Some(i);
                         }
                         ui.label(format!("{}:{}", h.host, h.port));
@@ -1083,14 +1154,14 @@ impl App {
                 self.save_soon();
             }
             if let Some(v) = &self.vault {
-                ui.label(RichText::new(format!("Arquivo do cofre: {}", v.path().display())).small().color(weak(ui)));
+                ui.label(RichText::new(trf!("Arquivo do cofre: {}", "Vault file: {}", v.path().display())).small().color(weak(ui)));
             }
         });
         if self.settings != before {
             self.save_soon();
         }
         buttons(ui, |ui| {
-            if primary(ui, "Fechar", true).clicked() {
+            if primary(ui, tr!("Fechar", "Close"), true).clicked() {
                 then = Then::Close;
             }
         });
@@ -1098,15 +1169,15 @@ impl App {
     }
 
     fn change_password(&mut self, current: &str, new: &str, again: &str) -> Result<(), String> {
-        let v = self.vault.as_mut().ok_or("O cofre está bloqueado.")?;
+        let v = self.vault.as_mut().ok_or(tr!("O cofre está bloqueado.", "The vault is locked."))?;
         if !v.check_password(current) {
-            return Err("A senha atual não confere.".into());
+            return Err(tr!("A senha atual não confere.", "The current password doesn't match.").into());
         }
         if !vault::password_ok(new) {
-            return Err("Use pelo menos 8 caracteres e 3 tipos: minúsculas, maiúsculas, números, símbolos.".into());
+            return Err(tr!("Use pelo menos 8 caracteres e 3 tipos: minúsculas, maiúsculas, números, símbolos.", "Use at least 8 characters and 3 kinds: lowercase, uppercase, numbers, symbols.").into());
         }
         if new != again {
-            return Err("As duas senhas novas não são iguais.".into());
+            return Err(tr!("As duas senhas novas não são iguais.", "The two new passwords don't match.").into());
         }
         v.change_password(new).map_err(|e| e.to_string())
     }
