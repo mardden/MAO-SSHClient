@@ -129,7 +129,11 @@ impl Drop for Recorder {
 }
 
 fn describe(place: &Path, e: &std::io::Error) -> String {
-    format!("Não foi possível gravar a saída da sessão em {}: {e}", place.display())
+    trf!(
+        "Não foi possível gravar a saída da sessão em {}: {e}",
+        "Could not write the session output to {}: {e}",
+        place.display()
+    )
 }
 
 /// Rebuilds lines from what a terminal receives. A line longer than the screen goes on below, but

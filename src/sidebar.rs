@@ -15,15 +15,26 @@ use crate::theme::{self, icon_button, weak, ACCENT, BLUE, GREEN, RED, YELLOW};
 use crate::vault::Bookmark;
 
 const ROW: f32 = 22.0;
-/// The original's column widths: name, size, modified, owner, group, access.
-const COLUMNS: [(&str, f32); 6] = [
-    ("Nome", 200.0),
-    ("Tamanho", 74.0),
-    ("Modificado", 116.0),
-    ("Dono", 60.0),
-    ("Grupo", 60.0),
-    ("Acesso", 80.0),
-];
+/// The original's column widths: name, size, modified, owner, group, access. A function, so the
+/// headings follow the language in use.
+fn columns() -> [(&'static str, f32); 6] {
+    [
+        (tr!("Nome", "Name"), 200.0),
+        (tr!("Tamanho", "Size"), 74.0),
+        (tr!("Modificado", "Modified"), 116.0),
+        (tr!("Dono", "Owner"), 60.0),
+        (tr!("Grupo", "Group"), 60.0),
+        (tr!("Acesso", "Permissions"), 80.0),
+    ]
+}
+
+/// A file's date as the file browser shows it: DD/MM/YYYY in Portuguese, MM/DD/YYYY in English.
+fn modified(secs: u32) -> String {
+    let format = tr!("%d/%m/%Y %H:%M", "%m/%d/%Y %H:%M");
+    chrono::DateTime::from_timestamp(secs as i64, 0)
+        .map(|t| t.with_timezone(&chrono::Local).format(format).to_string())
+        .unwrap_or_default()
+}
 
 impl App {
     pub(crate) fn sidebar(&mut self, ui: &mut Ui) {
@@ -33,8 +44,8 @@ impl App {
             .resizable(false)
             .frame(egui::Frame::new().fill(fill).inner_margin(2.0))
             .show(ui, |ui| {
-                self.side_tab(ui, Side::Sessions, "Sessões", icon::BOOKMARKS);
-                self.side_tab(ui, Side::Files, "Arquivos", icon::FOLDER_OPEN);
+                self.side_tab(ui, Side::Sessions, tr!("Sessões", "Sessions"), icon::BOOKMARKS);
+                self.side_tab(ui, Side::Files, tr!("Arquivos", "Files"), icon::FOLDER_OPEN);
             });
         let Some(side) = self.side else { return };
         egui::Panel::left("side")
@@ -82,10 +93,10 @@ impl App {
         ui.horizontal(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut self.filter)
-                    .hint_text(format!("{}  Filtrar", icon::MAGNIFYING_GLASS))
+                    .hint_text(trf!("{}  Filtrar", "{}  Filter", icon::MAGNIFYING_GLASS))
                     .desired_width(ui.available_width() - 38.0),
             );
-            if icon_button(ui, icon::PLUS, Some(GREEN), "Nova sessão").clicked() {
+            if icon_button(ui, icon::PLUS, Some(GREEN), tr!("Nova sessão", "New session")).clicked() {
                 self.actions.push(Action::NewSession);
             }
         });
@@ -103,15 +114,18 @@ impl App {
             ui.add_space(20.0);
             ui.vertical_centered(|ui| {
                 ui.label(RichText::new(icon::BOOKMARKS).size(34.0).color(weak(ui)));
-                ui.label(RichText::new("Nenhuma conexão salva.\nCrie a primeira para guardá-la no cofre.").color(weak(ui)));
-                if theme::primary(ui, "Nova sessão", true).clicked() {
+                ui.label(RichText::new(tr!(
+                    "Nenhuma conexão salva.\nCrie a primeira para guardá-la no cofre.",
+                    "No saved connections.\nCreate the first one to keep it in the vault."
+                )).color(weak(ui)));
+                if theme::primary(ui, tr!("Nova sessão", "New session"), true).clicked() {
                     self.actions.push(Action::NewSession);
                 }
             });
             return;
         }
         if shown.is_empty() && company.as_ref().is_none_or(Vec::is_empty) && !wanted.is_empty() {
-            ui.label(RichText::new("Nada encontrado.").color(weak(ui)));
+            ui.label(RichText::new(tr!("Nada encontrado.", "Nothing found.")).color(weak(ui)));
         }
         let open: BTreeSet<u64> = self.tabs.iter().filter(|t| t.connected()).map(|t| t.bookmark.id).collect();
         let actions = &mut self.actions;
@@ -143,15 +157,18 @@ impl App {
                 ui.heading("MAO-SSHClient");
             }
             let text = if items.is_empty() {
-                "Crie uma sessão ou digite um endereço na caixa de conexão rápida."
+                tr!(
+                    "Crie uma sessão ou digite um endereço na caixa de conexão rápida.",
+                    "Create a session or type an address in the quick connect box."
+                )
             } else if split {
-                "Escolha a conexão deste quadro"
+                tr!("Escolha a conexão deste quadro", "Choose the connection for this pane")
             } else {
-                "Escolha uma conexão para começar"
+                tr!("Escolha uma conexão para começar", "Choose a connection to start")
             };
             ui.label(RichText::new(text).color(weak(ui)));
             ui.add_space(8.0);
-            if theme::primary(ui, "Nova sessão", true).clicked() {
+            if theme::primary(ui, tr!("Nova sessão", "New session"), true).clicked() {
                 act = Some(Action::NewSession);
             }
             ui.add_space(8.0);
@@ -185,7 +202,7 @@ impl App {
 
     fn files(&mut self, ui: &mut Ui) {
         let Some(id) = self.active_id().filter(|id| self.tab(*id).is_some()) else {
-            ui.label(RichText::new("Abra uma conexão para ver os arquivos do servidor.").color(weak(ui)));
+            ui.label(RichText::new(tr!("Abra uma conexão para ver os arquivos do servidor.", "Open a connection to see the server's files.")).color(weak(ui)));
             return;
         };
         let connected = self.tab(id).is_some_and(|t| t.connected());
@@ -195,7 +212,7 @@ impl App {
             return;
         }
         if tab.files.path.is_none() {
-            let text = if connected { "Abrindo a pasta…" } else { "Aguardando a conexão…" };
+            let text = if connected { tr!("Abrindo a pasta…", "Opening the folder…") } else { tr!("Aguardando a conexão…", "Waiting for the connection…") };
             ui.label(RichText::new(text).color(weak(ui)));
             return;
         }
@@ -215,8 +232,11 @@ impl App {
             .frame(egui::Frame::new().inner_margin(egui::Margin { top: 4, ..Default::default() }))
             .show(ui, |ui| {
                 let mut follow = self.settings.follow_folder;
-                let r = ui.checkbox(&mut follow, "Seguir a pasta do terminal");
-                if r.on_hover_text("Mostra aqui a pasta em que o terminal está (servidores Linux)").changed() {
+                let r = ui.checkbox(&mut follow, tr!("Seguir a pasta do terminal", "Follow the terminal's folder"));
+                if r.on_hover_text(tr!(
+                    "Mostra aqui a pasta em que o terminal está (servidores Linux)",
+                    "Shows here the folder the terminal is in (Linux servers)"
+                )).changed() {
                     self.settings.follow_folder = follow;
                     self.save_soon();
                     self.tabs.iter().for_each(|t| t.send(Command::FollowFolder(follow)));
@@ -238,37 +258,37 @@ impl App {
         let mut pick = None;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(1.0, 1.0);
-            if icon_button(ui, icon::ARROW_BEND_LEFT_UP, Some(GREEN), "Pasta acima").clicked() {
+            if icon_button(ui, icon::ARROW_BEND_LEFT_UP, Some(GREEN), tr!("Pasta acima", "Parent folder")).clicked() {
                 tab.sftp(SftpCommand::List(sftp::parent(&folder)));
             }
-            if icon_button(ui, icon::ARROWS_CLOCKWISE, Some(GREEN), "Atualizar").clicked() {
+            if icon_button(ui, icon::ARROWS_CLOCKWISE, Some(GREEN), tr!("Atualizar", "Refresh")).clicked() {
                 tab.refresh_files();
             }
             let some = !selected.is_empty();
             ui.add_enabled_ui(some, |ui| {
-                if icon_button(ui, icon::DOWNLOAD_SIMPLE, Some(BLUE), "Baixar o que está selecionado").clicked() {
+                if icon_button(ui, icon::DOWNLOAD_SIMPLE, Some(BLUE), tr!("Baixar o que está selecionado", "Download the selection")).clicked() {
                     pick = Some(Pick::Download);
                 }
             });
-            if icon_button(ui, icon::UPLOAD_SIMPLE, Some(BLUE), "Enviar arquivos para esta pasta").clicked() {
+            if icon_button(ui, icon::UPLOAD_SIMPLE, Some(BLUE), tr!("Enviar arquivos para esta pasta", "Upload files to this folder")).clicked() {
                 pick = Some(Pick::Files);
             }
-            if icon_button(ui, icon::FOLDER_SIMPLE_PLUS, Some(BLUE), "Enviar uma pasta inteira").clicked() {
+            if icon_button(ui, icon::FOLDER_SIMPLE_PLUS, Some(BLUE), tr!("Enviar uma pasta inteira", "Upload a whole folder")).clicked() {
                 pick = Some(Pick::Folder);
             }
-            if icon_button(ui, icon::FOLDER_PLUS, Some(YELLOW), "Nova pasta").clicked() {
+            if icon_button(ui, icon::FOLDER_PLUS, Some(YELLOW), tr!("Nova pasta", "New folder")).clicked() {
                 dialog = Some(Dialog::Name(id, NameKind::Folder, String::new()));
             }
-            if icon_button(ui, icon::FILE_PLUS, Some(YELLOW), "Novo arquivo").clicked() {
+            if icon_button(ui, icon::FILE_PLUS, Some(YELLOW), tr!("Novo arquivo", "New file")).clicked() {
                 dialog = Some(Dialog::Name(id, NameKind::File, String::new()));
             }
             ui.add_enabled_ui(some, |ui| {
-                if icon_button(ui, icon::TRASH, Some(RED), "Apagar o que está selecionado").clicked() {
+                if icon_button(ui, icon::TRASH, Some(RED), tr!("Apagar o que está selecionado", "Delete the selection")).clicked() {
                     dialog = Some(Dialog::Delete(id, selected.clone()));
                 }
             });
             let eye = if hidden { icon::EYE } else { icon::EYE_SLASH };
-            hide = icon_button(ui, eye, None, "Mostrar ou esconder arquivos ocultos").clicked();
+            hide = icon_button(ui, eye, None, tr!("Mostrar ou esconder arquivos ocultos", "Show or hide hidden files")).clicked();
         });
         if let Some(d) = dialog {
             self.ask(d);
@@ -286,20 +306,20 @@ impl App {
         let dialog = rfd::AsyncFileDialog::new();
         match pick {
             Pick::Download => {
-                let folder = dialog.set_title("Baixar para qual pasta?").pick_folder();
+                let folder = dialog.set_title(tr!("Baixar para qual pasta?", "Download to which folder?")).pick_folder();
                 self.pick(ctx, async move {
                     folder.await.map(|f| Message::DownloadPicked(id, selected, f.path().to_owned()))
                 });
             }
             Pick::Files => {
-                let files = dialog.set_title("Quais arquivos enviar?").pick_files();
+                let files = dialog.set_title(tr!("Quais arquivos enviar?", "Which files to upload?")).pick_files();
                 self.pick(ctx, async move {
                     let files = files.await?;
                     Some(Message::UploadPicked(id, files.iter().map(|f| f.path().to_owned()).collect()))
                 });
             }
             Pick::Folder => {
-                let folder = dialog.set_title("Qual pasta enviar?").pick_folder();
+                let folder = dialog.set_title(tr!("Qual pasta enviar?", "Which folder to upload?")).pick_folder();
                 self.pick(ctx, async move {
                     folder.await.map(|f| Message::UploadPicked(id, vec![f.path().to_owned()]))
                 });
@@ -312,7 +332,8 @@ impl App {
         let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) else { return };
         let visible: Vec<usize> =
             (0..tab.files.entries.len()).filter(|i| hidden || !tab.files.entries[*i].name.starts_with('.')).collect();
-        let total: f32 = COLUMNS.iter().map(|c| c.1).sum();
+        let columns = columns();
+        let total: f32 = columns.iter().map(|c| c.1).sum();
         let mut dialog = None;
         let mut pick = None;
         let mut to_terminal = None;
@@ -356,14 +377,14 @@ impl App {
                         Some(e) => [
                             name.to_owned(),
                             if e.is_dir { String::new() } else { theme::bytes(e.size) },
-                            e.modified.map(theme::date).unwrap_or_default(),
+                            e.modified.map(modified).unwrap_or_default(),
                             e.owner.clone(),
                             e.group.clone(),
                             e.access.clone(),
                         ],
                     };
                     let mut x = rect.left();
-                    for (n, (cell, (_, w))) in cells.iter().zip(COLUMNS).enumerate() {
+                    for (n, (cell, (_, w))) in cells.iter().zip(columns).enumerate() {
                         let inset = if n == 0 { 25.0 } else { 5.0 };
                         let area = Rect::from_min_size(egui::pos2(x, rect.top()), Vec2::new(w - 4.0, ROW));
                         let at = area.left_center() + Vec2::new(inset, 0.0);
@@ -393,25 +414,25 @@ impl App {
                     r.context_menu(|ui| {
                         let selected = commands.files.selected_paths();
                         let one = selected.len() == 1;
-                        if one && ui.button(format!("{}  Abrir", icon::ARROW_SQUARE_OUT)).clicked() {
+                        if one && ui.button(trf!("{}  Abrir", "{}  Open", icon::ARROW_SQUARE_OUT)).clicked() {
                             commands.sftp(SftpCommand::Enter(selected[0].clone()));
                         }
-                        if ui.button(format!("{}  Baixar…", icon::DOWNLOAD_SIMPLE)).clicked() {
+                        if ui.button(trf!("{}  Baixar…", "{}  Download…", icon::DOWNLOAD_SIMPLE)).clicked() {
                             pick = Some(selected.clone());
                         }
-                        if one && ui.button(format!("{}  Renomear…", icon::PENCIL_SIMPLE)).clicked() {
+                        if one && ui.button(trf!("{}  Renomear…", "{}  Rename…", icon::PENCIL_SIMPLE)).clicked() {
                             let name = sftp::file_name(&selected[0]);
                             dialog = Some(Dialog::Name(id, NameKind::Rename(selected[0].clone()), name.to_string()));
                         }
-                        if ui.button(format!("{}  Copiar o caminho", icon::COPY)).clicked() {
+                        if ui.button(trf!("{}  Copiar o caminho", "{}  Copy the path", icon::COPY)).clicked() {
                             let paths: Vec<String> = selected.iter().map(|p| p.to_string()).collect();
                             ui.ctx().copy_text(paths.join("\n"));
                         }
-                        if ui.button(format!("{}  Escrever o caminho no terminal", icon::TERMINAL_WINDOW)).clicked() {
+                        if ui.button(trf!("{}  Escrever o caminho no terminal", "{}  Type the path in the terminal", icon::TERMINAL_WINDOW)).clicked() {
                             to_terminal = Some(selected.iter().map(|p| quote(&p.to_string())).collect::<Vec<_>>().join(" "));
                         }
                         ui.separator();
-                        if ui.button(RichText::new(format!("{}  Apagar…", icon::TRASH)).color(RED)).clicked() {
+                        if ui.button(RichText::new(trf!("{}  Apagar…", "{}  Delete…", icon::TRASH)).color(RED)).clicked() {
                             dialog = Some(Dialog::Delete(id, selected.clone()));
                         }
                     });
@@ -421,7 +442,7 @@ impl App {
                 let top = Rect::from_min_size(egui::pos2(origin.x, origin.y + view.top()), Vec2::new(width, ROW));
                 ui.painter().rect_filled(top, 0.0, ui.visuals().faint_bg_color);
                 let mut x = top.left();
-                for (n, (label, w)) in COLUMNS.iter().enumerate() {
+                for (n, (label, w)) in columns.iter().enumerate() {
                     let area = Rect::from_min_size(egui::pos2(x, top.top()), Vec2::new(*w, ROW));
                     let by = [SortBy::Name, SortBy::Size, SortBy::Modified].get(n).copied();
                     let mut text = label.to_string();
@@ -445,7 +466,7 @@ impl App {
         if ui.input(|i| !i.raw.hovered_files.is_empty()) {
             let area = ui.min_rect();
             ui.painter().rect_filled(area, 4.0, Color32::from_black_alpha(170));
-            ui.painter().text(area.center(), Align2::CENTER_CENTER, "Solte para enviar", FontId::proportional(16.0), Color32::WHITE);
+            ui.painter().text(area.center(), Align2::CENTER_CENTER, tr!("Solte para enviar", "Drop to upload"), FontId::proportional(16.0), Color32::WHITE);
         }
         if let Some(text) = to_terminal {
             tab.input(&crate::term::Input::Paste(text));
@@ -497,9 +518,9 @@ fn transfers(ui: &mut Ui, files: &mut Files) {
     }
     ui.separator();
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Transferências").strong());
+        ui.label(RichText::new(tr!("Transferências", "Transfers")).strong());
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.small_button("Limpar").clicked() {
+            if ui.small_button(tr!("Limpar", "Clear")).clicked() {
                 files.transfers.retain(|t| t.active());
             }
         });
@@ -518,15 +539,15 @@ fn transfer(ui: &mut Ui, t: &Transfer) {
         let mark = if t.upload { icon::UPLOAD_SIMPLE } else { icon::DOWNLOAD_SIMPLE };
         ui.label(RichText::new(mark).color(BLUE));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if t.active() && icon_button(ui, icon::X, Some(RED), "Cancelar a transferência").clicked() {
+            if t.active() && icon_button(ui, icon::X, Some(RED), tr!("Cancelar a transferência", "Cancel the transfer")).clicked() {
                 t.cancel.store(true, Ordering::Relaxed);
             }
             let (text, color) = match &state {
-                TransferState::Waiting => ("na fila".to_owned(), weak(ui)),
-                TransferState::Running => (format!("{} de {}", theme::bytes(done), theme::bytes(total)), weak(ui)),
-                TransferState::Done => ("concluída".into(), GREEN),
-                TransferState::Cancelled => ("cancelada".into(), YELLOW),
-                TransferState::Failed(_) => ("falhou".into(), RED),
+                TransferState::Waiting => (tr!("na fila", "queued").to_owned(), weak(ui)),
+                TransferState::Running => (trf!("{} de {}", "{} of {}", theme::bytes(done), theme::bytes(total)), weak(ui)),
+                TransferState::Done => (tr!("concluída", "done").into(), GREEN),
+                TransferState::Cancelled => (tr!("cancelada", "canceled").into(), YELLOW),
+                TransferState::Failed(_) => (tr!("falhou", "failed").into(), RED),
             };
             ui.label(RichText::new(text).size(11.5).color(color));
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -558,21 +579,21 @@ fn company_part(
     let inside = company.session.is_some();
     ui.horizontal(|ui| {
         ui.label(RichText::new(icon::VAULT).size(15.0).color(if inside { GREEN } else { weak(ui) }));
-        let name = ui.label(RichText::new("Vault da empresa").strong());
+        let name = ui.label(RichText::new(tr!("Vault da empresa", "Company Vault")).strong());
         if let Some(session) = &company.session {
-            name.on_hover_text(format!("Você entrou como {}", session.who()));
+            name.on_hover_text(trf!("Você entrou como {}", "Signed in as {}", session.who()));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if inside {
-                if icon_button(ui, icon::SIGN_OUT, None, "Sair do Vault (os terminais abertos continuam)").clicked() {
+                if icon_button(ui, icon::SIGN_OUT, None, tr!("Sair do Vault (os terminais abertos continuam)", "Sign out of Vault (open terminals stay)")).clicked() {
                     actions.push(Action::CompanyLeave);
                 }
                 if company.busy {
                     ui.spinner();
-                } else if icon_button(ui, icon::ARROWS_CLOCKWISE, Some(GREEN), "Atualizar a lista").clicked() {
+                } else if icon_button(ui, icon::ARROWS_CLOCKWISE, Some(GREEN), tr!("Atualizar a lista", "Refresh the list")).clicked() {
                     actions.push(Action::CompanyRefresh);
                 }
-            } else if ui.button("Entrar").clicked() {
+            } else if ui.button(tr!("Entrar", "Sign in")).clicked() {
                 actions.push(Action::Company);
             }
         });
@@ -582,12 +603,12 @@ fn company_part(
     if !company.error.is_empty() {
         note(sentence(&company.error), RED);
     } else if inside && !company.busy && company.servers.is_empty() {
-        note("Nenhum servidor liberado para a sua conta.".into(), dim);
+        note(tr!("Nenhum servidor liberado para a sua conta.", "No servers are allowed for your account.").into(), dim);
     }
     match company.broken {
         0 => {}
-        1 => note("1 servidor está sem endereço válido no Vault.".into(), YELLOW),
-        n => note(format!("{n} servidores estão sem endereço válido no Vault."), YELLOW),
+        1 => note(tr!("1 servidor está sem endereço válido no Vault.", "1 server has no valid address in Vault.").into(), YELLOW),
+        n => note(trf!("{n} servidores estão sem endereço válido no Vault.", "{n} servers have no valid address in Vault."), YELLOW),
     }
     ui.push_id("company", |ui| tree(ui, "", servers, open, searching, actions));
 }
@@ -609,7 +630,7 @@ fn tree(ui: &mut Ui, at: &str, items: &[&Bookmark], open: &BTreeSet<u64>, search
             .open(searching.then_some(true))
             .show(ui, |ui| tree(ui, &folder, items, open, searching, actions));
         header.header_response.context_menu(|ui| {
-            if ui.button(format!("{}  Conectar todas desta pasta", icon::PLUGS_CONNECTED)).clicked() {
+            if ui.button(trf!("{}  Conectar todas desta pasta", "{}  Connect all in this folder", icon::PLUGS_CONNECTED)).clicked() {
                 let company = items.iter().any(|b| b.company.is_some());
                 actions.push(Action::OpenFolder(folder.clone(), company));
             }
@@ -634,11 +655,11 @@ fn tree(ui: &mut Ui, at: &str, items: &[&Bookmark], open: &BTreeSet<u64>, search
             // The company's list is kept in its Vault: here it's only for connecting.
             let last = if b.company.is_some() { 1 } else { 5 };
             for (mark, label, action) in [
-                (icon::PLUGS_CONNECTED, "Conectar", Action::Open(b.id)),
-                (icon::TEXTBOX, "Dar um nome…", Action::RenameSaved(b.id)),
-                (icon::PENCIL_SIMPLE, "Editar…", Action::Edit(b.id)),
-                (icon::COPY, "Duplicar…", Action::Copy(b.id)),
-                (icon::TRASH, "Apagar…", Action::Remove(b.id)),
+                (icon::PLUGS_CONNECTED, tr!("Conectar", "Connect"), Action::Open(b.id)),
+                (icon::TEXTBOX, tr!("Dar um nome…", "Name it…"), Action::RenameSaved(b.id)),
+                (icon::PENCIL_SIMPLE, tr!("Editar…", "Edit…"), Action::Edit(b.id)),
+                (icon::COPY, tr!("Duplicar…", "Duplicate…"), Action::Copy(b.id)),
+                (icon::TRASH, tr!("Apagar…", "Delete…"), Action::Remove(b.id)),
             ]
             .into_iter()
             .take(last)
@@ -649,7 +670,7 @@ fn tree(ui: &mut Ui, at: &str, items: &[&Bookmark], open: &BTreeSet<u64>, search
             }
         });
         let notes = if b.notes.is_empty() { String::new() } else { format!("\n{}", b.notes) };
-        r.on_hover_text(format!("{}{notes}\nDois cliques para conectar", b.address()));
+        r.on_hover_text(trf!("{}{notes}\nDois cliques para conectar", "{}{notes}\nDouble-click to connect", b.address()));
     }
 }
 
