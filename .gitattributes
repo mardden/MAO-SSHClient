@@ -1,0 +1,2 @@
+# Every text file keeps Unix line endings, on Windows too: the Linux and Mac scripts break otherwise.
+* text=auto eol=lf

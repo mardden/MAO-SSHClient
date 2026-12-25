@@ -1,0 +1,72 @@
+# Rusty SSH: guia para quem mantém o código
+
+Cliente SSH de janela em Rust (eframe/egui) para Windows, Linux e macOS: terminais, navegador de arquivos SFTP, tela
+dividida, MultiExec, cofre criptografado e acesso temporário assinado pelo HashiCorp Vault. O comportamento segue um
+cliente SSH comercial para Windows, estudado antes; o que veio dele está em `MECHANICS.md`, com a origem de cada valor.
+
+A pessoa dona do projeto não programa e escreve em português: explique resultados sem código.
+
+## Onde está cada coisa
+
+| Arquivo | Conteúdo |
+|---|---|
+| `src/main.rs` | opções de linha de comando e abertura da janela |
+| `src/app.rs` | janela principal, abas, divisão, MultiExec, atalhos, ações |
+| `src/sidebar.rs` | lateral: sessões salvas e navegador de arquivos |
+| `src/dialogs.rs` | todas as perguntas e formulários; aparece um por vez |
+| `src/session.rs` | o que a tela sabe de cada conexão aberta |
+| `src/ssh.rs` | uma conexão: identidade do servidor, login, terminal, keepalive |
+| `src/sftp.rs` | listar, enviar, receber e alterar arquivos |
+| `src/term.rs` | emulador de terminal: teclado, cores, desenho |
+| `src/record.rs` | grava a saída das sessões em `.log` |
+| `src/vault.rs` | cofre local (Argon2id + XChaCha20-Poly1305), exportar e importar |
+| `src/company.rs` | HashiCorp Vault: login, lista de servidores, assinatura da chave |
+| `src/theme.rs` | cores, fontes e componentes comuns |
+| `src/demo.rs` | só com `--features devtools`: cenas com servidores de teste |
+| `tests/` | testes de conexão; `tests/support/` tem um servidor SSH/SFTP e um Vault de mentira |
+| `packaging/` | receitas dos pacotes de Windows, Ubuntu e Mac |
+
+## Compilar e testar
+
+    cargo build
+    cargo test
+    target/debug/rusty-ssh --screenshot foto.png
+
+- `--screenshot` abre a janela sem tomar o foco, salva a imagem e fecha. Mantenha funcionando: é a forma de ver a tela.
+- Cenas prontas: `cargo build --features devtools` e `sh tools/shots.sh four multi files transfer`; as fotos vão para
+  `shots/` e a lista de cenas está em `src/demo.rs`. Depois rode `cargo build` de novo, para o programa ficar sem `--demo`.
+- `sh tools/pack.sh` (Linux) roda todos os testes e cria os pacotes do Ubuntu e do Mac em `dist/`.
+- `sh packaging/windows/build-exe.sh` (Windows, Git Bash) cria o programa final do Windows em `dist/`.
+- `python -I tools/check_mac_signature.py dist/<pacote do Mac>.zip` confere a assinatura do pacote do Mac.
+- `bash tools/real-vault.sh <pasta com um openssh-server descompactado>` (Linux) roda o teste marcado como `ignored`,
+  com um HashiCorp Vault e um OpenSSH de verdade, temporários.
+- Compilado até aqui com Rust 1.100.1. Para criar o pacote do Mac no Linux, veja o começo de
+  `packaging/macos/build-app.sh`.
+
+**Kaspersky no Windows:** ele bloqueia e apaga o executável do teste `connection` (falso positivo
+`VHO:Trojan.Win32.Convagent.gen`). Não desligue nem contorne o antivírus: no Windows rode `cargo test --lib` e
+`cargo test --test company`, confira as conexões com as cenas de `devtools` e rode `connection` no Linux.
+
+Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo. Não o encerre: há sessões da pessoa nele.
+
+## Decisões que devem continuar
+
+- O cofre inteiro é cifrado, inclusive endereços e usuários. Mudou o formato? Continue abrindo os cofres antigos.
+- O token e as chaves do HashiCorp Vault ficam só na memória; nunca vão para o disco.
+- Servidor desconhecido só é usado depois de um "sim"; identidade trocada gera um aviso forte.
+- Se o acesso assinado falhar, não tente a senha por conta própria.
+- Downloads chegam com nome temporário; um interrompido nunca parece completo.
+- Fim de sessão: Enter ou Espaço fecha, R reconecta, S salva a saída.
+- Testes e cenas usam só servidores deste computador, nunca endereços reais. Não abra o cofre da pessoa em testes:
+  use `--vault <arquivo>`.
+- Textos da tela em português; comentários e nomes no código em inglês. Sem marcas nem logotipos de terceiros.
+- `mechanics.json` só recebe valores com origem conhecida (`source`) ou marcados com `"estimated": true`.
+- Versão nova: mude `version` em `Cargo.toml`, compile para atualizar o `Cargo.lock` e ajuste os nomes no `README.md`.
+
+## Ainda sem confirmação
+
+- O aplicativo do Mac é compilado e tem a assinatura conferida, mas não foi testado em um Mac.
+- "Seguir a pasta do terminal" só foi testado com o servidor de teste.
+- A receita do GitHub (`.github/workflows/build.yml`) nunca foi executada.
+- O programa não foi comparado lado a lado com o original em uso.
+- Existe um `rusty-ssh_0.3.1.exe` feito fora deste projeto; o código dele não está aqui. A versão deste código é 0.3.0.

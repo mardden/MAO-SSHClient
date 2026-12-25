@@ -1,0 +1,37 @@
+#!/bin/sh
+# Linux: runs every test and makes the Ubuntu and Mac packages in dist/. Works from any folder:
+#   sh tools/pack.sh
+#
+# Needs cargo and gcc on the PATH. The Mac package also needs what packaging/macos/build-app.sh
+# lists; without it, that part is skipped. The build happens on a fresh copy in a temporary folder,
+# so it is quick from a Windows folder too and shows at once when a file is missing.
+#   PACK_WORK=<folder>   keeps the compiled parts there for the next time (default: /var/tmp/rusty-ssh-pack)
+A=$(cd "$(dirname "$0")/.." && pwd)
+W=${PACK_WORK:-/var/tmp/rusty-ssh-pack}
+command -v cargo > /dev/null || { echo "cargo was not found: install Rust from https://rustup.rs"; exit 1; }
+mkdir -p "$W" "$A/dist"
+copy=$(mktemp -d "$W/copy-XXXXXX")
+trap 'rm -rf "$copy"' EXIT
+cp -r "$A/Cargo.toml" "$A/Cargo.lock" "$A/src" "$A/tests" "$A/tools" "$A/packaging" "$copy/"
+cd "$copy" || exit 1
+export CARGO_TARGET_DIR="$W/target"
+
+(cargo test --locked -j 8 > "$W/test.log" 2>&1; echo $? > "$W/test.status") &
+(sh packaging/linux/build-deb.sh "$A/dist" > "$W/deb.log" 2>&1; echo $? > "$W/deb.status") &
+if command -v zig > /dev/null && command -v cargo-zigbuild > /dev/null && command -v rcodesign > /dev/null; then
+  (sh packaging/macos/build-app.sh "$A/dist" > "$W/mac.log" 2>&1; echo $? > "$W/mac.status") &
+else
+  echo "Mac package skipped: zig, cargo-zigbuild or rcodesign is missing" > "$W/mac.log"
+  echo 0 > "$W/mac.status"
+fi
+wait
+
+grep -E "test result|FAILED|panicked|^error" "$W/test.log"
+tail -1 "$W/deb.log"
+tail -1 "$W/mac.log"
+bad=0
+for part in test deb mac; do
+  status=$(cat "$W/$part.status")
+  [ "$status" = 0 ] || { echo "$part FAILED ($status): see $W/$part.log"; bad=1; }
+done
+exit $bad
