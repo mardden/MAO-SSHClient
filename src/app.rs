@@ -369,7 +369,7 @@ impl App {
         if config.method == Method::Oidc {
             let task = self.company_work(ctx, async move {
                 let open = |address: &str| {
-                    open::that_detached(address).map_err(|e| anyhow::anyhow!("não foi possível abrir o navegador: {e}"))
+                    open::that_detached(address).map_err(|e| anyhow::anyhow!(trf!("não foi possível abrir o navegador: {e}", "could not open the browser: {e}")))
                 };
                 company::sign_in_with_browser(config, open).await.map(CompanyNews::Entered)
             });
@@ -431,7 +431,7 @@ impl App {
     fn company_watch(&mut self) {
         if self.company.session.as_ref().is_some_and(company::Session::expired) {
             self.company_leave();
-            self.company.error = "A sua entrada venceu. Entre de novo.".into();
+            self.company.error = tr!("A sua entrada venceu. Entre de novo.", "Your sign-in expired. Sign in again.").into();
         }
     }
 
@@ -470,10 +470,14 @@ impl App {
 
     fn export_vault(&mut self, to: &Path) {
         self.save_at = None;
-        let Some(vault) = &mut self.vault else { return self.say("O cofre está bloqueado.") };
+        let Some(vault) = &mut self.vault else { return self.say(tr!("O cofre está bloqueado.", "The vault is locked.")) };
         vault.data.settings = self.settings.clone();
         match vault.export(to) {
-            Ok(()) => self.say(format!("Cofre exportado para {}. Ele abre com a mesma senha mestra.", to.display())),
+            Ok(()) => self.say(trf!(
+                "Cofre exportado para {}. Ele abre com a mesma senha mestra.",
+                "Vault exported to {}. It opens with the same master password.",
+                to.display()
+            )),
             Err(e) => self.say(e.to_string()),
         }
     }
@@ -481,11 +485,15 @@ impl App {
     /// Joins another vault's sessions to this one. Returns what to tell the person.
     pub(crate) fn import_vault(&mut self, from: &Path, password: &str, replace: bool) -> Result<String, String> {
         let other = Vault::open(from, password).map_err(|e| match e {
-            VaultError::WrongPassword => "Essa senha não abre o cofre do arquivo.".to_owned(),
-            VaultError::Damaged => "Esse arquivo não é um cofre do MAO-SSHClient, ou está danificado.".to_owned(),
+            VaultError::WrongPassword => tr!("Essa senha não abre o cofre do arquivo.", "This password does not open the vault in the file.").to_owned(),
+            VaultError::Damaged => tr!(
+                "Esse arquivo não é um cofre do MAO-SSHClient, ou está danificado.",
+                "This file is not a MAO-SSHClient vault, or it is damaged."
+            )
+            .to_owned(),
             e => e.to_string(),
         })?;
-        let vault = self.vault.as_mut().ok_or("O cofre está bloqueado.")?;
+        let vault = self.vault.as_mut().ok_or(tr!("O cofre está bloqueado.", "The vault is locked."))?;
         vault.data.settings = self.settings.clone();
         let done = vault.merge(&other.data, replace).map_err(|e| e.to_string())?;
         let count = |n: usize, one: &str, many: &str| match n {
@@ -494,15 +502,23 @@ impl App {
             n => Some(format!("{n} {many}")),
         };
         let parts: Vec<String> = [
-            count(done.added, "sessão nova", "sessões novas"),
-            count(done.replaced, "trocada", "trocadas"),
-            count(done.kept, "diferente, mantida a daqui", "diferentes, mantidas as daqui"),
-            count(done.same, "já existia igual", "já existiam iguais"),
+            count(done.added, tr!("sessão nova", "new session"), tr!("sessões novas", "new sessions")),
+            count(done.replaced, tr!("trocada", "replaced"), tr!("trocadas", "replaced")),
+            count(
+                done.kept,
+                tr!("diferente, mantida a daqui", "different, kept the one here"),
+                tr!("diferentes, mantidas as daqui", "different, kept the ones here"),
+            ),
+            count(done.same, tr!("já existia igual", "already existed"), tr!("já existiam iguais", "already existed")),
         ]
         .into_iter()
         .flatten()
         .collect();
-        Ok(if parts.is_empty() { "Esse cofre não tem sessões.".into() } else { format!("Importado: {}.", parts.join("; ")) })
+        Ok(if parts.is_empty() {
+            tr!("Esse cofre não tem sessões.", "This vault has no sessions.").into()
+        } else {
+            trf!("Importado: {}.", "Imported: {}.", parts.join("; "))
+        })
     }
 
     /// Asks for the password of a picked vault: to join it, or to begin with it.
@@ -516,25 +532,29 @@ impl App {
     }
 
     pub(crate) fn pick_vault(&self, ctx: &egui::Context) {
-        let file = rfd::AsyncFileDialog::new().set_title("Qual cofre importar?").add_filter("Cofre", &["json"]).pick_file();
+        let file = rfd::AsyncFileDialog::new().set_title(tr!("Qual cofre importar?", "Which vault to import?"))
+            .add_filter(tr!("Cofre", "Vault"), &["json"]).pick_file();
         self.pick(ctx, async move { file.await.map(|f| Message::VaultPicked(f.path().to_owned())) });
     }
 
     // ---- connections ----
 
     fn target(&self, mut bookmark: Bookmark, depth: usize) -> Result<Target, String> {
-        let vault = self.vault.as_ref().ok_or("O cofre está bloqueado.")?;
+        let vault = self.vault.as_ref().ok_or(tr!("O cofre está bloqueado.", "The vault is locked."))?;
         if let Some(name) = vault.key_name(&bookmark.key_text) {
             bookmark.key_name = name;
         }
         let jump = match bookmark.jump.and_then(|id| vault.bookmark(id)) {
-            Some(_) if depth >= 5 => return Err("Os servidores de salto formam um círculo.".into()),
+            Some(_) if depth >= 5 => return Err(tr!("Os servidores de salto formam um círculo.", "The jump hosts form a loop.").into()),
             Some(b) => Some(Box::new(self.target(b.clone(), depth + 1)?)),
             None => None,
         };
         let known = vault.data.known_hosts.clone();
         let company = match bookmark.company {
-            Some(_) => Some(self.company.session.clone().ok_or("Entre no Vault da empresa para usar este servidor.")?),
+            Some(_) => Some(self.company.session.clone().ok_or(tr!(
+                "Entre no Vault da empresa para usar este servidor.",
+                "Sign in to the company's Vault to use this server."
+            ))?),
             None => None,
         };
         let record = self.record_plan(bookmark.title());
@@ -628,7 +648,10 @@ impl App {
         if self.multi {
             self.multi = false;
         } else if self.tabs.iter().filter(|t| t.connected()).count() < 2 {
-            self.say("O MultiExec precisa de pelo menos duas conexões abertas.");
+            self.say(tr!(
+                "O MultiExec precisa de pelo menos duas conexões abertas.",
+                "MultiExec needs at least two open connections."
+            ));
         } else {
             self.multi = true;
         }
@@ -661,8 +684,8 @@ impl App {
                     let Some(tab) = self.tab(id) else { continue };
                     let text = tab.terminal.lock().unwrap().all_text();
                     match std::fs::write(&path, text) {
-                        Ok(()) => self.say(format!("Saída salva em {}", path.display())),
-                        Err(e) => self.say(format!("Não foi possível salvar: {e}")),
+                        Ok(()) => self.say(trf!("Saída salva em {}", "Output saved to {}", path.display())),
+                        Err(e) => self.say(trf!("Não foi possível salvar: {e}", "Could not save: {e}")),
                     }
                 }
                 Message::RecordFolder(folder) => {
@@ -730,12 +753,17 @@ impl App {
                 tab.seen = false;
                 // The same closing words as the original's terminal, in its colours.
                 let reason = why.as_ref().map(|w| format!("\x1b[91m{w}\x1b[0m\r\n")).unwrap_or_default();
-                let text = format!(
+                let text = trf!(
                     "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?2004l\x1b[?1l\x1b[0m\x1b[?25h\r\n\
                      {reason}\x1b[31mSessão encerrada\x1b[0m\r\n    \
                      - Pressione \x1b[35mEnter\x1b[0m ou \x1b[35mSpacebar\x1b[0m para fechar a aba\r\n    \
                      - Pressione \x1b[35mR\x1b[0m para reconectar\r\n    \
-                     - Pressione \x1b[35mS\x1b[0m para salvar a saída do terminal em um arquivo\r\n"
+                     - Pressione \x1b[35mS\x1b[0m para salvar a saída do terminal em um arquivo\r\n",
+                    "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?2004l\x1b[?1l\x1b[0m\x1b[?25h\r\n\
+                     {reason}\x1b[31mSession ended\x1b[0m\r\n    \
+                     - Press \x1b[35mEnter\x1b[0m or \x1b[35mSpacebar\x1b[0m to close the tab\r\n    \
+                     - Press \x1b[35mR\x1b[0m to reconnect\r\n    \
+                     - Press \x1b[35mS\x1b[0m to save the terminal output to a file\r\n"
                 );
                 tab.terminal.lock().unwrap().feed(text.as_bytes());
                 tab.state = State::Ended(why);
@@ -771,7 +799,10 @@ impl App {
                         tab.sftp(SftpCommand::Fetch { file, to });
                     }
                 }
-                Err(e) => self.say(format!("Não foi possível criar a pasta temporária: {e}")),
+                Err(e) => self.say(trf!(
+                    "Não foi possível criar a pasta temporária: {e}",
+                    "Could not create the temporary folder: {e}"
+                )),
             },
             SftpEvent::Fetched { file, local } => {
                 let modified = std::fs::metadata(&local).and_then(|m| m.modified()).ok();
@@ -788,7 +819,10 @@ impl App {
         let Some(tab) = self.tab(id) else { return };
         match &tab.files.path {
             Some(to) => tab.sftp(SftpCommand::Upload { files, to: to.clone(), keep_dates }),
-            None => self.say("A transferência de arquivos não está disponível nesta conexão."),
+            None => self.say(tr!(
+                "A transferência de arquivos não está disponível nesta conexão.",
+                "File transfer is not available on this connection."
+            )),
         }
     }
 
@@ -937,7 +971,7 @@ impl App {
             }
             Action::Copy(id) => {
                 if let Some(mut b) = self.vault.as_ref().and_then(|v| v.bookmark(id)).cloned() {
-                    b.name = format!("{} (cópia)", b.title());
+                    b.name = trf!("{} (cópia)", "{} (copy)", b.title());
                     b.id = 0;
                     self.ask(Dialog::Editor(Box::new(Editor::new(b))));
                 }
@@ -1043,7 +1077,7 @@ impl App {
             Action::SaveOutput => {
                 if let Some(id) = active {
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("Salvar a saída do terminal")
+                        .set_title(tr!("Salvar a saída do terminal", "Save the terminal output"))
                         .set_file_name("terminal.txt")
                         .save_file();
                     self.pick(ctx, async move {
@@ -1102,7 +1136,10 @@ impl App {
                 self.quick.clear();
                 self.connect(ctx, b);
             }
-            None => self.say("Digite o endereço assim: usuário@servidor ou usuário@servidor:porta."),
+            None => self.say(tr!(
+                "Digite o endereço assim: usuário@servidor ou usuário@servidor:porta.",
+                "Type the address like this: user@server or user@server:port."
+            )),
         }
     }
 
@@ -1112,29 +1149,29 @@ impl App {
         let mut act = None;
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            if ribbon_button(ui, icon::PLUGS_CONNECTED, "Nova sessão", BLUE, false, "Criar uma conexão (Ctrl+Shift+N)").clicked() {
+            if ribbon_button(ui, icon::PLUGS_CONNECTED, tr!("Nova sessão", "New session"), BLUE, false, tr!("Criar uma conexão (Ctrl+Shift+N)", "Create a connection (Ctrl+Shift+N)")).clicked() {
                 act = Some(Action::NewSession);
             }
             let on = self.side == Some(Side::Sessions);
-            if ribbon_button(ui, icon::BOOKMARKS, "Sessões", YELLOW, on, "Mostrar as conexões salvas").clicked() {
+            if ribbon_button(ui, icon::BOOKMARKS, tr!("Sessões", "Sessions"), YELLOW, on, tr!("Mostrar as conexões salvas", "Show the saved connections")).clicked() {
                 act = Some(Action::Side(Side::Sessions));
             }
             let on = self.side == Some(Side::Files);
-            if ribbon_button(ui, icon::FOLDER_OPEN, "Arquivos", YELLOW, on, "Mostrar os arquivos do servidor").clicked() {
+            if ribbon_button(ui, icon::FOLDER_OPEN, tr!("Arquivos", "Files"), YELLOW, on, tr!("Mostrar os arquivos do servidor", "Show the server's files")).clicked() {
                 act = Some(Action::Side(Side::Files));
             }
             let on = self.company.session.is_some();
-            if ribbon_button(ui, icon::VAULT, "Vault", PURPLE, on, "Servidores do Vault da empresa (HashiCorp)").clicked() {
+            if ribbon_button(ui, icon::VAULT, "Vault", PURPLE, on, tr!("Servidores do Vault da empresa (HashiCorp)", "Servers from the company's Vault (HashiCorp)")).clicked() {
                 act = Some(Action::Company);
             }
             ui.separator();
-            let split = ribbon_button(ui, icon::SQUARES_FOUR, "Dividir", GREEN, self.layout != Layout::Single, "Ver várias conexões ao mesmo tempo");
+            let split = ribbon_button(ui, icon::SQUARES_FOUR, tr!("Dividir", "Split"), GREEN, self.layout != Layout::Single, tr!("Ver várias conexões ao mesmo tempo", "See several connections at once"));
             egui::Popup::menu(&split).show(|ui| {
                 for (layout, icon, label, keys) in [
-                    (Layout::Single, icon::SQUARE, "Um terminal", "Ctrl+Alt+1"),
-                    (Layout::Columns, icon::SQUARE_SPLIT_HORIZONTAL, "Dois, lado a lado", "Ctrl+Alt+2"),
-                    (Layout::Rows, icon::SQUARE_SPLIT_VERTICAL, "Dois, um sobre o outro", "Ctrl+Alt+3"),
-                    (Layout::Four, icon::GRID_FOUR, "Quatro terminais", "Ctrl+Alt+4"),
+                    (Layout::Single, icon::SQUARE, tr!("Um terminal", "One terminal"), "Ctrl+Alt+1"),
+                    (Layout::Columns, icon::SQUARE_SPLIT_HORIZONTAL, tr!("Dois, lado a lado", "Two, side by side"), "Ctrl+Alt+2"),
+                    (Layout::Rows, icon::SQUARE_SPLIT_VERTICAL, tr!("Dois, um sobre o outro", "Two, one above the other"), "Ctrl+Alt+3"),
+                    (Layout::Four, icon::GRID_FOUR, tr!("Quatro terminais", "Four terminals"), "Ctrl+Alt+4"),
                 ] {
                     let button = egui::Button::new(format!("{icon}  {label}"))
                         .shortcut_text(keys)
@@ -1144,22 +1181,22 @@ impl App {
                     }
                 }
             });
-            if ribbon_button(ui, icon::BROADCAST, "MultiExec", ACCENT, self.multi, "Digitar em todos os terminais ao mesmo tempo").clicked() {
+            if ribbon_button(ui, icon::BROADCAST, "MultiExec", ACCENT, self.multi, tr!("Digitar em todos os terminais ao mesmo tempo", "Type in all terminals at once")).clicked() {
                 act = Some(Action::Multi);
             }
             ui.separator();
-            if ribbon_button(ui, icon::GEAR_SIX, "Ajustes", BLUE, false, "Ajustes do programa").clicked() {
+            if ribbon_button(ui, icon::GEAR_SIX, tr!("Ajustes", "Settings"), BLUE, false, tr!("Ajustes do programa", "Program settings")).clicked() {
                 act = Some(Action::Settings);
             }
-            if ribbon_button(ui, icon::QUESTION, "Ajuda", PURPLE, false, "Atalhos de teclado (Ctrl+Shift+H)").clicked() {
+            if ribbon_button(ui, icon::QUESTION, tr!("Ajuda", "Help"), PURPLE, false, tr!("Atalhos de teclado (Ctrl+Shift+H)", "Keyboard shortcuts (Ctrl+Shift+H)")).clicked() {
                 act = Some(Action::Help);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ribbon_button(ui, icon::LOCK_KEY, "Bloquear", RED, false, "Fechar o cofre; as conexões continuam abertas").clicked() {
+                if ribbon_button(ui, icon::LOCK_KEY, tr!("Bloquear", "Lock"), RED, false, tr!("Fechar o cofre; as conexões continuam abertas", "Close the vault; connections stay open")).clicked() {
                     act = Some(Action::Lock);
                 }
-                let (i, label) = if self.settings.dark { (icon::SUN, "Claro") } else { (icon::MOON, "Escuro") };
-                if ribbon_button(ui, i, label, YELLOW, false, "Trocar as cores do programa").clicked() {
+                let (i, label) = if self.settings.dark { (icon::SUN, tr!("Claro", "Light")) } else { (icon::MOON, tr!("Escuro", "Dark")) };
+                if ribbon_button(ui, i, label, YELLOW, false, tr!("Trocar as cores do programa", "Change the program's colors")).clicked() {
                     act = Some(Action::Theme);
                 }
             });
@@ -1170,7 +1207,7 @@ impl App {
     fn tab_row(&mut self, ui: &mut Ui) {
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 3.0;
-            let hint = format!("{}  Conectar: usuário@servidor", icon::MAGNIFYING_GLASS);
+            let hint = trf!("{}  Conectar: usuário@servidor", "{}  Connect: user@server", icon::MAGNIFYING_GLASS);
             // The original's quick-connect box is 241 wide.
             let edit = egui::TextEdit::singleline(&mut self.quick).hint_text(hint).desired_width(231.0);
             let response = ui.add(edit);
@@ -1188,7 +1225,7 @@ impl App {
                     for id in ids {
                         self.tab_button(ui, id, active == Some(id));
                     }
-                    if theme::icon_button(ui, icon::PLUS, None, "Nova sessão").clicked() {
+                    if theme::icon_button(ui, icon::PLUS, None, tr!("Nova sessão", "New session")).clicked() {
                         self.actions.push(Action::NewSession);
                     }
                 });
@@ -1239,7 +1276,7 @@ impl App {
 
         let close_rect = Rect::from_center_size(rect.right_center() - egui::vec2(13.0, 0.0), egui::vec2(18.0, 18.0));
         let close = ui.interact(close_rect, Id::unique(("close-tab", id)), egui::Sense::click());
-        close.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Fechar aba"));
+        close.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Fechar aba", "Close tab")));
         if close.hovered() {
             ui.painter().rect_filled(close_rect, 4.0, RED.gamma_multiply(0.6));
         }
@@ -1266,14 +1303,14 @@ impl App {
                     actions.push(action);
                 }
             };
-            item("Reconectar", Action::Reconnect(id));
-            item("Duplicar", Action::Duplicate(id));
-            item("Dar um nome…", Action::RenameTab(id));
+            item(tr!("Reconectar", "Reconnect"), Action::Reconnect(id));
+            item(tr!("Duplicar", "Duplicate"), Action::Duplicate(id));
+            item(tr!("Dar um nome…", "Name it…"), Action::RenameTab(id));
             if !saved {
-                item("Salvar no cofre…", Action::SaveTab(id));
+                item(tr!("Salvar no cofre…", "Save to vault…"), Action::SaveTab(id));
             }
-            item("Fechar", Action::Close(id));
-            item("Fechar as outras", Action::CloseOthers(id));
+            item(tr!("Fechar", "Close"), Action::Close(id));
+            item(tr!("Fechar as outras", "Close the others"), Action::CloseOthers(id));
         });
         response.on_hover_text(address);
     }
@@ -1281,13 +1318,13 @@ impl App {
     fn status_bar(&mut self, ui: &mut Ui) {
         ui.horizontal_centered(|ui| {
             let (mark, color, text) = match self.active_tab() {
-                _ if self.vault.is_none() => (icon::LOCK_KEY, RED, "Cofre bloqueado".to_owned()),
-                None => (icon::CIRCLE, weak(ui), "Nenhuma conexão aberta".to_owned()),
+                _ if self.vault.is_none() => (icon::LOCK_KEY, RED, tr!("Cofre bloqueado", "Vault locked").to_owned()),
+                None => (icon::CIRCLE, weak(ui), tr!("Nenhuma conexão aberta", "No open connection").to_owned()),
                 Some(t) => match &t.state {
                     State::Connecting(s) => (icon::CIRCLE_NOTCH, YELLOW, s.clone()),
-                    State::Connected => (icon::CHECK_CIRCLE, GREEN, format!("Conectado a {}", t.bookmark.address())),
+                    State::Connected => (icon::CHECK_CIRCLE, GREEN, trf!("Conectado a {}", "Connected to {}", t.bookmark.address())),
                     State::Ended(Some(why)) => (icon::WARNING, RED, why.clone()),
-                    State::Ended(None) => (icon::PLUGS, RED, "Sessão encerrada".to_owned()),
+                    State::Ended(None) => (icon::PLUGS, RED, tr!("Sessão encerrada", "Session ended").to_owned()),
                 },
             };
             ui.label(RichText::new(mark).color(color).size(14.0));
@@ -1296,7 +1333,11 @@ impl App {
                 let transfers: usize =
                     self.tabs.iter().map(|t| t.files.transfers.iter().filter(|t| t.active()).count()).sum();
                 if transfers > 0 {
-                    let s = if transfers == 1 { "transferência" } else { "transferências" };
+                    let s = if transfers == 1 {
+                        tr!("transferência", "transfer")
+                    } else {
+                        tr!("transferências", "transfers")
+                    };
                     ui.label(RichText::new(format!("{} {transfers} {s}", icon::ARROWS_DOWN_UP)).size(12.0));
                 }
                 if let Some(t) = self.active_tab().filter(|_| self.vault.is_some()) {
@@ -1321,17 +1362,33 @@ impl App {
                 .show(ui, |ui| {
                     ui.set_width(350.0);
                     ui.label(RichText::new(if new { icon::VAULT } else { icon::LOCK_KEY }).size(46.0).color(ACCENT));
-                    let heading = if from.is_some() { "Importe o seu cofre" } else if new { "Crie o seu cofre" } else { "Abra o seu cofre" };
+                    let heading = if from.is_some() {
+                        tr!("Importe o seu cofre", "Import your vault")
+                    } else if new {
+                        tr!("Crie o seu cofre", "Create your vault")
+                    } else {
+                        tr!("Abra o seu cofre", "Open your vault")
+                    };
                     ui.heading(heading);
                     let text = if from.is_some() {
-                        "Digite a senha mestra do cofre escolhido. Ele passa a ser o deste computador, com a mesma senha."
+                        tr!(
+                            "Digite a senha mestra do cofre escolhido. Ele passa a ser o deste computador, com a mesma senha.",
+                            "Type the master password of the chosen vault. It becomes this computer's vault, with the same password."
+                        )
                     } else if new {
-                        "O cofre guarda, criptografados neste computador, os servidores, usuários, senhas e chaves. \
-                         Escolha a senha mestra que o abre."
+                        tr!(
+                            "O cofre guarda, criptografados neste computador, os servidores, usuários, senhas e chaves. \
+                             Escolha a senha mestra que o abre.",
+                            "The vault keeps servers, users, passwords and keys encrypted on this computer. \
+                             Choose the master password that opens it."
+                        )
                     } else if self.tabs.is_empty() {
-                        "Digite a senha mestra para ver as suas conexões."
+                        tr!("Digite a senha mestra para ver as suas conexões.", "Type the master password to see your connections.")
                     } else {
-                        "As suas conexões continuam abertas. Digite a senha mestra para voltar a elas."
+                        tr!(
+                            "As suas conexões continuam abertas. Digite a senha mestra para voltar a elas.",
+                            "Your connections are still open. Type the master password to get back to them."
+                        )
                     };
                     ui.label(RichText::new(text).color(weak(ui)));
                     if let Some(from) = &from {
@@ -1346,7 +1403,7 @@ impl App {
                             .desired_width(330.0);
                         ui.add(edit)
                     };
-                    let first = field(ui, &mut self.gate.password, "Senha mestra");
+                    let first = field(ui, &mut self.gate.password, tr!("Senha mestra", "Master password"));
                     let mut enter = first.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
                     let mut again = None;
                     if new {
@@ -1359,14 +1416,18 @@ impl App {
                             GREEN
                         };
                         ui.add(egui::ProgressBar::new(strength).desired_width(330.0).desired_height(5.0).fill(color));
-                        let second = field(ui, &mut self.gate.again, "Repita a senha mestra");
+                        let second = field(ui, &mut self.gate.again, tr!("Repita a senha mestra", "Repeat the master password"));
                         if enter {
                             second.request_focus();
                         }
                         enter = second.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
                         again = Some(second);
-                        let rule = "Pelo menos 8 caracteres, misturando 3 destes: minúsculas, maiúsculas, números e símbolos. \
-                                    Não há como recuperar esta senha se você a esquecer.";
+                        let rule = tr!(
+                            "Pelo menos 8 caracteres, misturando 3 destes: minúsculas, maiúsculas, números e símbolos. \
+                             Não há como recuperar esta senha se você a esquecer.",
+                            "At least 8 characters, mixing 3 of these: lowercase, uppercase, numbers and symbols. \
+                             There is no way to recover this password if you forget it."
+                        );
                         ui.label(RichText::new(rule).small().color(weak(ui)));
                     }
                     let typing = first.has_focus() || again.is_some_and(|r| r.has_focus());
@@ -1377,14 +1438,20 @@ impl App {
                         ui.label(RichText::new(&self.gate.error).color(RED));
                     }
                     ui.add_space(6.0);
-                    let label = if from.is_some() { "Importar" } else if new { "Criar cofre" } else { "Abrir" };
+                    let label = if from.is_some() {
+                        tr!("Importar", "Import")
+                    } else if new {
+                        tr!("Criar cofre", "Create vault")
+                    } else {
+                        tr!("Abrir", "Open")
+                    };
                     if theme::primary(ui, label, true).clicked() || enter {
                         self.open_gate(ui.ctx(), new);
                     } else if from.is_some() {
-                        if ui.link("Voltar").clicked() {
+                        if ui.link(tr!("Voltar", "Back")).clicked() {
                             self.gate = Gate::default();
                         }
-                    } else if new && ui.link("Já tenho um cofre: importar o arquivo…").clicked() {
+                    } else if new && ui.link(tr!("Já tenho um cofre: importar o arquivo…", "I already have a vault: import the file…")).clicked() {
                         self.pick_vault(ui.ctx());
                     }
                 });
@@ -1395,13 +1462,13 @@ impl App {
         let g = &self.gate;
         let result = if let Some(from) = &g.import {
             Vault::adopt(from, &self.vault_path, &g.password).map_err(|e| match e {
-                VaultError::WrongPassword => "Essa senha não abre o cofre escolhido.".to_owned(),
+                VaultError::WrongPassword => tr!("Essa senha não abre o cofre escolhido.", "This password does not open the chosen vault.").to_owned(),
                 e => e.to_string(),
             })
         } else if new && !vault::password_ok(&g.password) {
-            Err("Essa senha ainda é fraca. Veja a regra acima.".to_owned())
+            Err(tr!("Essa senha ainda é fraca. Veja a regra acima.", "This password is still weak. See the rule above.").to_owned())
         } else if new && g.password != g.again {
-            Err("As duas senhas não são iguais.".to_owned())
+            Err(tr!("As duas senhas não são iguais.", "The two passwords do not match.").to_owned())
         } else if new {
             Vault::create(&self.vault_path, &g.password).map_err(|e| e.to_string())
         } else {
@@ -1494,7 +1561,7 @@ impl App {
         let fill = if active { ACCENT.gamma_multiply(0.55) } else { ui.visuals().faint_bg_color };
         ui.painter().rect_filled(rect, 0.0, ui.visuals().panel_fill);
         ui.painter().rect_filled(rect, 0.0, fill);
-        let title = tab.and_then(|id| self.tab(id)).map(|t| t.title()).unwrap_or_else(|| "Vazio".into());
+        let title = tab.and_then(|id| self.tab(id)).map(|t| t.title()).unwrap_or_else(|| tr!("Vazio", "Empty").into());
         let at = rect.left_center() + egui::vec2(8.0, 0.0);
         let painter = ui.painter_at(rect.with_max_x(rect.right() - 26.0));
         let font = egui::FontId::proportional(12.0);
@@ -1507,7 +1574,7 @@ impl App {
         if tab.is_some() {
             let r = Rect::from_center_size(rect.right_center() - egui::vec2(13.0, 0.0), egui::vec2(20.0, 20.0));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt(("pane-out", pane)));
-            if theme::icon_button(&mut child, icon::ARROW_LINE_UP, None, "Tirar deste quadro (a conexão continua aberta)").clicked() {
+            if theme::icon_button(&mut child, icon::ARROW_LINE_UP, None, tr!("Tirar deste quadro (a conexão continua aberta)", "Remove from this pane (the connection stays open)")).clicked() {
                 self.panes[pane] = None;
                 self.active = pane;
             }
@@ -1525,24 +1592,27 @@ impl App {
             let text = if narrow {
                 "MultiExec"
             } else {
-                "MultiExec: o que você digitar vai para todos os terminais marcados."
+                tr!(
+                    "MultiExec: o que você digitar vai para todos os terminais marcados.",
+                    "MultiExec: what you type goes to all checked terminals."
+                )
             };
             ui.label(RichText::new(text).strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Sair do MultiExec").clicked() {
+                if ui.button(tr!("Sair do MultiExec", "Leave MultiExec")).clicked() {
                     self.actions.push(Action::Multi);
                 }
-                ui.menu_button(format!("Seleção {}", icon::CARET_DOWN), |ui| {
-                    if ui.button("Marcar todos").clicked() {
+                ui.menu_button(trf!("Seleção {}", "Selection {}", icon::CARET_DOWN), |ui| {
+                    if ui.button(tr!("Marcar todos", "Check all")).clicked() {
                         self.actions.push(Action::MultiAll(true));
                     }
-                    if ui.button("Desmarcar todos").clicked() {
+                    if ui.button(tr!("Desmarcar todos", "Uncheck all")).clicked() {
                         self.actions.push(Action::MultiAll(false));
                     }
-                    if ui.button("Inverter a seleção").clicked() {
+                    if ui.button(tr!("Inverter a seleção", "Invert the selection")).clicked() {
                         self.actions.push(Action::MultiInvert);
                     }
-                    ui.checkbox(&mut self.sync_scroll, "Rolar todos juntos");
+                    ui.checkbox(&mut self.sync_scroll, tr!("Rolar todos juntos", "Scroll all together"));
                 });
             });
         });
@@ -1648,7 +1718,7 @@ impl App {
         child.horizontal_centered(|ui| {
             let color = if find.missing { RED } else { ui.visuals().text_color() };
             let edit = egui::TextEdit::singleline(&mut find.text)
-                .hint_text("Procurar no terminal")
+                .hint_text(tr!("Procurar no terminal", "Find in terminal"))
                 .text_color(color)
                 .desired_width(210.0);
             let r = ui.add(edit);
@@ -1657,8 +1727,8 @@ impl App {
             }
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             let escape = ui.input(|i| i.key_pressed(Key::Escape));
-            let up = theme::icon_button(ui, icon::CARET_UP, None, "Anterior").clicked();
-            let down = theme::icon_button(ui, icon::CARET_DOWN, None, "Próxima").clicked();
+            let up = theme::icon_button(ui, icon::CARET_UP, None, tr!("Anterior", "Previous")).clicked();
+            let down = theme::icon_button(ui, icon::CARET_DOWN, None, tr!("Próxima", "Next")).clicked();
             if (enter || up || down) && !find.text.is_empty() {
                 if let Some(t) = self.active_tab() {
                     find.missing = !t.terminal.lock().unwrap().find(&find.text, !down);
@@ -1667,7 +1737,7 @@ impl App {
             } else if r.changed() {
                 find.missing = false;
             }
-            if theme::icon_button(ui, icon::X, None, "Fechar a busca").clicked() || escape {
+            if theme::icon_button(ui, icon::X, None, tr!("Fechar a busca", "Close the search")).clicked() || escape {
                 keep = false;
                 self.focus_terminal = true;
             }
@@ -1767,7 +1837,7 @@ impl App {
         }
         match self.active_id() {
             Some(id) => self.upload(id, files),
-            None => self.say("Abra uma conexão antes de soltar arquivos aqui."),
+            None => self.say(tr!("Abra uma conexão antes de soltar arquivos aqui.", "Open a connection before dropping files here.")),
         }
     }
 }
@@ -1922,7 +1992,35 @@ fn shortcut(key: Key, m: Modifiers) -> Option<Action> {
     })
 }
 
-pub const SHORTCUTS: &[(&str, &str)] = &[
+/// The help's list of shortcuts, in the language in use: `for (what, keys) in SHORTCUTS`.
+pub const SHORTCUTS: Shortcuts = Shortcuts;
+
+/// Stands for the shortcut list; it picks the language each time it is read.
+#[derive(Clone, Copy)]
+pub struct Shortcuts;
+
+impl IntoIterator for Shortcuts {
+    type Item = &'static (&'static str, &'static str);
+    type IntoIter = std::slice::Iter<'static, (&'static str, &'static str)>;
+    fn into_iter(self) -> Self::IntoIter {
+        shortcuts().iter()
+    }
+}
+
+/// So it can still be used like the list itself (`len`, `iter`, indexing).
+impl std::ops::Deref for Shortcuts {
+    type Target = [(&'static str, &'static str)];
+    fn deref(&self) -> &Self::Target {
+        shortcuts()
+    }
+}
+
+/// What each shortcut does and its keys, in the language in use.
+pub fn shortcuts() -> &'static [(&'static str, &'static str)] {
+    if crate::i18n::is_en() { SHORTCUTS_EN } else { SHORTCUTS_PT }
+}
+
+const SHORTCUTS_PT: &[(&str, &str)] = &[
     ("Nova sessão", "Ctrl+Shift+N ou Ctrl+Alt+T"),
     ("Conexão rápida", "Ctrl+Shift+Q"),
     ("Fechar a aba", "Ctrl+Alt+Q"),
@@ -1940,6 +2038,24 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Esta ajuda", "Ctrl+Shift+H"),
 ];
 
+const SHORTCUTS_EN: &[(&str, &str)] = &[
+    ("New session", "Ctrl+Shift+N or Ctrl+Alt+T"),
+    ("Quick connect", "Ctrl+Shift+Q"),
+    ("Close the tab", "Ctrl+Alt+Q"),
+    ("Previous / next tab", "Ctrl+Alt+← / →  or Ctrl+Tab"),
+    ("One / two / four terminals", "Ctrl+Alt+1, 2, 3, 4"),
+    ("Show or hide the sidebar", "Ctrl+Shift+B"),
+    ("Copy / paste", "Ctrl+Shift+C / Shift+Insert"),
+    ("Find in terminal", "Ctrl+Shift+F"),
+    ("Save the terminal output", "Ctrl+Shift+S"),
+    ("Duplicate the tab", "Ctrl+Shift+U"),
+    ("Name the session", "Ctrl+F2"),
+    ("Bigger / smaller text", "Ctrl + / Ctrl −"),
+    ("Scroll one page", "Shift+PageUp / PageDown"),
+    ("Full screen", "F11"),
+    ("This help", "Ctrl+Shift+H"),
+];
+
 fn private_dir(dir: &Path) -> std::io::Result<()> {
     #[allow(unused_mut)]
     let mut builder = std::fs::DirBuilder::new();
@@ -1955,7 +2071,7 @@ fn private_dir(dir: &Path) -> std::io::Result<()> {
 /// others open as plain text, so a downloaded script or program is never run by a double-click.
 fn open_file(path: &Path) -> Result<(), String> {
     if opens_in_its_own_program(path) {
-        return open::that_detached(path).map_err(|e| format!("Não foi possível abrir o arquivo: {e}"));
+        return open::that_detached(path).map_err(|e| trf!("Não foi possível abrir o arquivo: {e}", "Could not open the file: {e}"));
     }
     let editors: &[(&str, &[&str])] = if cfg!(windows) {
         &[("notepad.exe", &[])]
@@ -1967,7 +2083,11 @@ fn open_file(path: &Path) -> Result<(), String> {
     let opened = editors.iter().any(|(program, args)| {
         std::process::Command::new(program).args(*args).arg(path).spawn().is_ok()
     });
-    if opened { Ok(()) } else { Err(format!("Nenhum editor de texto encontrado. O arquivo está em {}", path.display())) }
+    if opened { Ok(()) } else { Err(trf!(
+            "Nenhum editor de texto encontrado. O arquivo está em {}",
+            "No text editor found. The file is at {}",
+            path.display()
+        )) }
 }
 
 /// The kinds that can't carry a program. The old Office formats (doc, xls, ppt) can carry macros,
@@ -2014,6 +2134,19 @@ mod tests {
         let ctrl_shift = Modifiers::CTRL | Modifiers::SHIFT;
         assert_eq!(shortcut(Key::C, ctrl_shift), Some(Action::CopyText));
         assert_eq!(shortcut(Key::Num4, Modifiers::CTRL | Modifiers::ALT), Some(Action::Layout(Layout::Four)));
+    }
+
+    #[test]
+    fn shortcut_list_follows_the_language() {
+        use crate::i18n::{with_lang, Lang};
+        assert_eq!(SHORTCUTS_PT.len(), SHORTCUTS_EN.len());
+        for (pt, en) in SHORTCUTS_PT.iter().zip(SHORTCUTS_EN) {
+            assert_eq!(pt.1.replace(" ou ", " or "), en.1, "the keys are the same in both");
+        }
+        let first = |lang| with_lang(lang, || SHORTCUTS.into_iter().next().copied());
+        assert_eq!(first(Lang::Pt), Some(("Nova sessão", "Ctrl+Shift+N ou Ctrl+Alt+T")));
+        assert_eq!(first(Lang::En), Some(("New session", "Ctrl+Shift+N or Ctrl+Alt+T")));
+        assert_eq!(with_lang(Lang::En, || SHORTCUTS[1].0), "Quick connect");
     }
 
     #[test]

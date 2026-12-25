@@ -169,7 +169,7 @@ impl Tab {
         self.attempt += 1;
         self.commands = commands.clone();
         self.bookmark = target.bookmark.clone();
-        self.state = State::Connecting(format!("Conectando a {}…", target.bookmark.host));
+        self.state = State::Connecting(trf!("Conectando a {}…", "Connecting to {}…", target.bookmark.host));
         self.files = Files { transfers: std::mem::take(&mut self.files.transfers), ..Files::default() };
         let outbox = self.terminal.lock().unwrap().outbox.clone();
         outbox.lock().unwrap().reply =

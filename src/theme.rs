@@ -144,12 +144,17 @@ pub fn bytes(n: u64) -> String {
         i += 1;
     }
     let digits = if i == 0 || v >= 100.0 { 0 } else { 1 };
-    format!("{v:.digits$} {}", units[i]).replace('.', ",")
+    let text = format!("{v:.digits$} {}", units[i]);
+    // Decimal comma in Portuguese, decimal point in English.
+    if crate::i18n::is_en() { text } else { text.replace('.', ",") }
 }
 
 pub fn date(secs: u32) -> String {
     chrono::DateTime::from_timestamp(secs as i64, 0)
-        .map(|t| t.with_timezone(&chrono::Local).format("%d/%m/%Y %H:%M").to_string())
+        .map(|t| {
+            let pattern = if crate::i18n::is_en() { "%m/%d/%Y %H:%M" } else { "%d/%m/%Y %H:%M" };
+            t.with_timezone(&chrono::Local).format(pattern).to_string()
+        })
         .unwrap_or_default()
 }
 
@@ -160,5 +165,18 @@ mod tests {
         assert_eq!(super::bytes(0), "0 B");
         assert_eq!(super::bytes(1536), "1,5 KB");
         assert_eq!(super::bytes(500 * 1024 * 1024), "500 MB");
+        crate::i18n::with_lang(crate::i18n::Lang::En, || {
+            assert_eq!(super::bytes(0), "0 B");
+            assert_eq!(super::bytes(1536), "1.5 KB");
+            assert_eq!(super::bytes(500 * 1024 * 1024), "500 MB");
+        });
+    }
+
+    #[test]
+    fn dates_follow_the_language() {
+        use chrono::TimeZone;
+        let t = chrono::Local.with_ymd_and_hms(2024, 3, 9, 14, 5, 0).unwrap().timestamp() as u32;
+        crate::i18n::with_lang(crate::i18n::Lang::Pt, || assert_eq!(super::date(t), "09/03/2024 14:05"));
+        crate::i18n::with_lang(crate::i18n::Lang::En, || assert_eq!(super::date(t), "03/09/2024 14:05"));
     }
 }
