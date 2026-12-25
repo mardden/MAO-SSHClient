@@ -40,7 +40,7 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 - `python -I tools/check_mac_signature.py dist/<pacote do Mac>.zip` confere a assinatura do pacote do Mac.
 - `bash tools/real-vault.sh <pasta com um openssh-server descompactado>` (Linux) roda o teste marcado como `ignored`,
   com um HashiCorp Vault e um OpenSSH de verdade, temporários.
-- Compilado até aqui com Rust 1.100.1. Para criar o pacote do Mac no Linux, veja o começo de
+- Compilado até aqui com Rust 1.101.0. Para criar o pacote do Mac no Linux, veja o começo de
   `packaging/macos/build-app.sh`.
 
 **Kaspersky no Windows:** ele bloqueia e apaga o executável do teste `connection` (falso positivo
