@@ -164,12 +164,19 @@ pub enum VaultError {
 impl std::fmt::Display for VaultError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::WrongPassword => f.write_str("Senha mestra incorreta."),
-            Self::Damaged => f.write_str("O arquivo do cofre está danificado ou é de outra versão."),
-            Self::ChangedOnDisk => f.write_str(
+            Self::WrongPassword => f.write_str(tr!("Senha mestra incorreta.", "Wrong master password.")),
+            Self::Damaged => f.write_str(tr!(
+                "O arquivo do cofre está danificado ou é de outra versão.",
+                "The vault file is damaged or from another version."
+            )),
+            Self::ChangedOnDisk => f.write_str(tr!(
                 "O cofre foi alterado por outra janela do programa. Bloqueie e desbloqueie para recarregar antes de salvar.",
-            ),
-            Self::Io(e) => write!(f, "Não foi possível acessar o arquivo do cofre: {e}"),
+                "The vault was changed by another window of the program. Lock and unlock it to reload before saving."
+            )),
+            Self::Io(e) => f.write_str(&trf!(
+                "Não foi possível acessar o arquivo do cofre: {e}",
+                "Could not access the vault file: {e}"
+            )),
         }
     }
 }
@@ -253,7 +260,7 @@ impl Vault {
 
     pub fn create(path: &Path, password: &str) -> Result<Self, VaultError> {
         if path.exists() {
-            return Err(VaultError::Io("já existe um cofre neste lugar".into()));
+            return Err(VaultError::Io(tr!("já existe um cofre neste lugar", "there is already a vault in this place").into()));
         }
         let header = new_header();
         let key = derive(password, &header)?;
@@ -286,7 +293,7 @@ impl Vault {
     /// Opens a vault file from elsewhere and makes it the one of this computer.
     pub fn adopt(from: &Path, path: &Path, password: &str) -> Result<Self, VaultError> {
         if path.exists() {
-            return Err(VaultError::Io("já existe um cofre neste lugar".into()));
+            return Err(VaultError::Io(tr!("já existe um cofre neste lugar", "there is already a vault in this place").into()));
         }
         let mut vault = Self::open(from, password)?;
         vault.path = path.to_owned();
@@ -300,7 +307,13 @@ impl Vault {
         let io = |e: std::io::Error| VaultError::Io(e.to_string());
         let same = |a: &Path, b: &Path| a.canonicalize().ok().zip(b.canonicalize().ok()).is_some_and(|(a, b)| a == b);
         if same(to, &self.path) {
-            return Err(VaultError::Io("esse é o próprio cofre em uso; escolha outro nome ou pasta".into()));
+            return Err(VaultError::Io(
+                tr!(
+                    "esse é o próprio cofre em uso; escolha outro nome ou pasta",
+                    "this is the vault in use; choose another name or folder"
+                )
+                .into(),
+            ));
         }
         let bytes = std::fs::read(&self.path).map_err(io)?;
         write_private(to, &bytes).map_err(io)
@@ -683,6 +696,15 @@ mod tests {
         std::fs::write(&new, "{}").unwrap();
         assert_eq!(usual_path(&data), new, "the new one wins once it exists");
         std::fs::remove_dir_all(data.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn errors_speak_both_languages() {
+        use crate::i18n::{with_lang, Lang};
+        let error = VaultError::Io("x".into());
+        assert_eq!(with_lang(Lang::Pt, || error.to_string()), "Não foi possível acessar o arquivo do cofre: x");
+        assert_eq!(with_lang(Lang::En, || error.to_string()), "Could not access the vault file: x");
+        assert_eq!(with_lang(Lang::En, || VaultError::WrongPassword.to_string()), "Wrong master password.");
     }
 
     #[test]
