@@ -1,9 +1,20 @@
+# Every push: tests on the three systems and builds the four packages (.exe, .deb, .rpm, Mac .zip).
+# A push to main whose version (Cargo.toml) has no release yet also publishes the release
+# v<version> with the four files, and marks that commit with the tag v<version>.
+# To publish a new release: change `version` in Cargo.toml (see AGENTS.md) and push to main.
 name: build
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
 permissions:
   contents: read
+env:
+  RUST_VERSION: '1.101.0'
+  ZIG_VERSION: '0.17.1'
+
 jobs:
-  build:
+  test:
     strategy:
       fail-fast: false
       matrix:
@@ -11,13 +22,105 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev pkg-config
       - run: cargo test --locked
-      - run: cargo build --release --locked
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-zigbuild,cargo-generate-rpm
+      - run: sh packaging/linux/build-deb.sh dist
+      - run: sh packaging/linux/build-rpm.sh dist
       - uses: actions/upload-artifact@v4
         with:
-          name: rusty-ssh-${{ runner.os }}
-          path: |
-            target/release/rusty-ssh
-            target/release/rusty-ssh.exe
+          name: linux
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      # Git Bash: the script takes Microsoft's tools here, as on a Windows computer.
+      - run: sh packaging/windows/build-exe.sh
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.exe
+          if-no-files-found: error
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: aarch64-apple-darwin
+      - run: sh packaging/macos/build-app.sh dist
+      - run: python3 -I tools/check_mac_signature.py dist/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [test, linux, windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Two pushes close together never publish the same version twice.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release, if this version has none yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          tag="v$version"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "The release $tag already exists: nothing to publish. Change the version in Cargo.toml for a new one."
+            exit 0
+          fi
+          ls -l dist
+          for f in "rusty-ssh_${version}_windows-x64.exe" "rusty-ssh_${version}_amd64.deb" \
+                   "rusty-ssh-${version}-1.x86_64.rpm" "rusty-ssh_${version}_mac-arm64.zip"; do
+            [ -f "dist/$f" ] || { echo "missing dist/$f"; exit 1; }
+          done
+          cat > notes.md <<EOF
+          | Sistema | Arquivo |
+          | --- | --- |
+          | Windows 10 e 11 (64 bits) | \`rusty-ssh_${version}_windows-x64.exe\`: é só copiar e abrir |
+          | Ubuntu 20.04+, Debian 10+ | \`sudo apt install ./rusty-ssh_${version}_amd64.deb\` |
+          | Red Hat, Rocky, Alma 8+, Fedora | \`sudo dnf install ./rusty-ssh-${version}-1.x86_64.rpm\` |
+          | Mac com processador Apple (M1+), macOS 11+ | \`rusty-ssh_${version}_mac-arm64.zip\`: abra e arraste para Aplicativos |
+
+          Os arquivos não têm assinatura paga: na primeira vez o Windows, o antivírus ou o macOS podem avisar. O README explica como abrir.
+          EOF
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "Rusty SSH $version" --notes-file notes.md

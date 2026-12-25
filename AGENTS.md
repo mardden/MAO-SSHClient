@@ -72,7 +72,9 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
 
 - O aplicativo do Mac é compilado e tem a assinatura conferida, mas não foi testado em um Mac.
 - "Seguir a pasta do terminal" só foi testado com o servidor de teste.
-- A receita do GitHub (`.github/workflows/build.yml`) nunca foi executada.
+- A receita do GitHub (`.github/workflows/build.yml`) nunca foi executada: o projeto ainda não está no GitHub. Ela foi
+  conferida com o actionlint, e a etapa que publica o release foi simulada no Linux. A cada push ela testa e gera os
+  quatro pacotes; em `main`, publica o release `v<versão>` quando essa versão ainda não tem um.
 - O programa não foi comparado lado a lado com o original em uso.
 - O programa do Windows feito no Linux (0.42.0) abriu no Windows, mas não foi usado com servidores de verdade.
   Os pacotes .deb e .rpm instalaram e rodaram em Ubuntu 20.04 e Rocky Linux 8 sem tela; a janela só foi vista no WSL.

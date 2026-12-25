@@ -29,7 +29,10 @@ Aplicativos. Ele não tem a assinatura paga da Apple, então o macOS o bloqueia 
 Terminal `xattr -dr com.apple.quarantine "/Applications/Rusty SSH.app"`. Depois permita o acesso à rede local, sem o qual
 ele não alcança servidores da própria rede.
 
-O arquivo `.github/workflows/build.yml` compila e testa nos três sistemas se o projeto for para o GitHub.
+No GitHub, a receita `.github/workflows/build.yml` roda a cada envio (push): testa nos três sistemas e gera os quatro
+pacotes (Windows, Ubuntu/Debian, Red Hat/Fedora e Mac), que ficam na página da execução. Quando o envio é para `main` e a
+versão do `Cargo.toml` ainda não tem release, ela também publica o release `v<versão>` com os quatro arquivos e marca
+o envio com essa versão. Para lançar uma versão nova, basta mudar `version` no `Cargo.toml` e enviar para `main`.
 
 ## Usar
 
