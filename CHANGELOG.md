@@ -20,7 +20,7 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
 - A receita do GitHub gera os quatro pacotes (Windows, Ubuntu/Debian, Red Hat/Fedora e Mac) a cada envio e publica o
   release de cada versão nova enviada para `main`.
 - O programa do Windows também pode ser gerado no Linux.
-- README em português e inglês, e este CHANGELOG.
+- README e guia do administrador do Vault (`VAULT.md`) em português e inglês, e este CHANGELOG.
 
 **Mudado**
 - Novo nome: **MAO-SSHClient** (antes Rusty SSH). Os arquivos para baixar, o comando do Linux (`mao-sshclient`) e o
@@ -43,7 +43,7 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
 - The GitHub workflow builds the four packages (Windows, Ubuntu/Debian, Red Hat/Fedora and Mac) on every push and
   publishes the release of each new version pushed to `main`.
 - The Windows program can also be built on Linux.
-- README in Portuguese and English, and this CHANGELOG.
+- README and the Vault administrator's guide (`VAULT.md`) in Portuguese and English, and this CHANGELOG.
 
 **Changed**
 - New name: **MAO-SSHClient** (formerly Rusty SSH). The download files, the Linux command (`mao-sshclient`) and the Mac

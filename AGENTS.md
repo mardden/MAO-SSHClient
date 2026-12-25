@@ -77,7 +77,7 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
 - `mechanics.json` só recebe valores com origem conhecida (`source`) ou marcados com `"estimated": true`.
 - Versão nova: mude `version` em `Cargo.toml`, compile para atualizar o `Cargo.lock`, registre as mudanças no
   `CHANGELOG.md` (português e inglês) e ajuste os nomes no `README.md`. O release do GitHub usa o trecho do CHANGELOG.
-- `README.md` e `CHANGELOG.md` são escritos nos dois idiomas; mude os dois juntos.
+- `README.md`, `CHANGELOG.md` e `VAULT.md` são escritos nos dois idiomas; mude as duas partes juntas.
 
 ## Ainda sem confirmação
 

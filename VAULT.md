@@ -1,4 +1,12 @@
-# Acesso temporário assinado pelo Vault: guia do administrador
+# Acesso temporário assinado pelo Vault / Temporary access signed by Vault
+
+[Português (Brasil)](#português-brasil) · [English (US)](#english-us)
+
+---
+
+## Português (Brasil)
+
+### Guia do administrador
 
 O MAO-SSHClient pode mostrar os servidores que estão no HashiCorp Vault da empresa e entrar neles sem que a pessoa
 tenha nenhuma chave:
@@ -19,7 +27,7 @@ Os nomes a seguir são os que o programa já traz preenchidos. Se usar outros, a
 > nova recebe os nomes novos: ou o administrador cria também `secret/mao-sshclient` e a função `mao-sshclient`, ou a
 > pessoa digita os nomes antigos em **Vault → Configuração**.
 
-## 1. Ligar a assinatura SSH no Vault
+### 1. Ligar a assinatura SSH no Vault
 
     vault secrets enable -path=ssh-client-signer ssh
     vault write ssh-client-signer/config/ca generate_signing_key=true
@@ -45,7 +53,7 @@ Crie a função que assina. Em `allowed_users` ponha **só** os usuários dos se
 > Para separar equipes, use funções e usuários (ou `AuthorizedPrincipalsFile`) diferentes, ou um caminho de
 > assinatura para cada grupo de servidores.
 
-## 2. Preparar cada servidor, uma única vez
+### 2. Preparar cada servidor, uma única vez
 
 Copie a chave **pública** da autoridade para o servidor:
 
@@ -58,7 +66,7 @@ Em `/etc/ssh/sshd_config` acrescente a linha abaixo e recarregue o serviço SSH:
 O relógio do servidor precisa estar certo, porque a assinatura vale por poucos minutos.
 Mantenha outra forma de entrar até confirmar que esta funciona.
 
-## 3. Cadastrar os servidores
+### 3. Cadastrar os servidores
 
 Um segredo para cada servidor, em um cofre do tipo KV (versão 1 ou 2). Pastas viram pastas na lista:
 
@@ -77,7 +85,7 @@ Um segredo para cada servidor, em um cofre do tipo KV (versão 1 ou 2). Pastas v
 
 Não guarde senhas nem chaves nesses segredos: quem vê a lista pode lê-los.
 
-## 4. Dar acesso às pessoas
+### 4. Dar acesso às pessoas
 
     vault policy write mao-sshclient - <<'EOF'
     path "secret/metadata/mao-sshclient"        { capabilities = ["list"] }
@@ -99,15 +107,134 @@ Depois ligue a política às contas, no jeito de entrar que a empresa usa:
 
 Contas com segundo fator do próprio Vault (Login MFA) só entram pelo navegador.
 
-## Tirar o acesso de alguém
+### Tirar o acesso de alguém
 
 Bloqueie a conta e encerre o que ela já tem aberto no Vault (`vault lease revoke -prefix auth/userpass/login/ana`).
 A partir daí não há novas assinaturas; uma já feita vale até vencer (5 minutos, no exemplo). Terminais que já estavam
 abertos continuam até serem fechados, porque o servidor só confere a assinatura na entrada.
 
-## Conferir
+### Conferir
 
 O Vault registra cada assinatura na auditoria, e o servidor SSH registra quem entrou: o identificador do certificado
 traz a conta usada (por exemplo, `vault-userpass-ana-…`).
 
 `tools/real-vault.sh` testa tudo isto com um HashiCorp Vault e um OpenSSH temporários.
+
+---
+
+## English (US)
+
+### Administrator's guide
+
+MAO-SSHClient can show the servers kept in the company's HashiCorp Vault and sign in to them without the person
+having any key:
+
+1. The person signs in to Vault with their own account.
+2. The program lists only the servers that account can read.
+3. On connecting, the program creates a throwaway key in memory and asks Vault to sign it for a few minutes.
+4. The server checks the signature and lets them in. The key is gone once the sign-in ends.
+
+None of this is stored on the person's computer: not the password, the token, the key or the list.
+Only the Vault address, the username and the paths below are kept in the local vault.
+
+The names below are the ones the program fills in by default. If you use others, the person enters them in
+**Vault → Configuration**.
+
+> **Vault set up when the program was called Rusty SSH:** the names were `secret/rusty-ssh` (servers) and `rusty-ssh`
+> (signing role). Anyone who had already set up Vault in the program keeps those names. A new person gets the new
+> names: either the administrator also creates `secret/mao-sshclient` and the role `mao-sshclient`, or the person types
+> the old names in **Vault → Configuration**.
+
+### 1. Turn on SSH signing in Vault
+
+    vault secrets enable -path=ssh-client-signer ssh
+    vault write ssh-client-signer/config/ca generate_signing_key=true
+
+Create the signing role. In `allowed_users`, put **only** the users of the servers that may be used:
+
+    vault write ssh-client-signer/roles/mao-sshclient - <<'EOF'
+    {
+      "key_type": "ca",
+      "allow_user_certificates": true,
+      "allowed_users": "deploy,ubuntu",
+      "allowed_extensions": "permit-pty",
+      "default_extensions": { "permit-pty": "" },
+      "ttl": "5m",
+      "max_ttl": "10m"
+    }
+    EOF
+
+`permit-pty` is required: without it the server won't open a terminal.
+
+> **Important:** anyone who can use a role can sign in to **every** server that trusts this authority, with the users
+> in `allowed_users`, even servers that don't appear in the list. Hiding a server from the list does not protect it.
+> To keep teams apart, use different roles and users (or `AuthorizedPrincipalsFile`), or a separate signing path for
+> each group of servers.
+
+### 2. Prepare each server, once
+
+Copy the authority's **public** key to the server:
+
+    vault read -field=public_key ssh-client-signer/config/ca > /etc/ssh/vault-ca.pub
+
+Add the line below to `/etc/ssh/sshd_config` and reload the SSH service:
+
+    TrustedUserCAKeys /etc/ssh/vault-ca.pub
+
+The server's clock must be right, because the signature is valid for only a few minutes.
+Keep another way in until you have confirmed this one works.
+
+### 3. Register the servers
+
+One secret per server, in a KV secrets engine (version 1 or 2). Folders become folders in the list:
+
+    vault kv put secret/mao-sshclient/Store/inventory host=10.0.0.5 user=deploy
+
+| Field        | What it is for                                                         |
+|--------------|------------------------------------------------------------------------|
+| `host`       | The server's address. The only one required.                           |
+| `user`       | User on the server. Without it, the program asks.                      |
+| `port`       | Port; without it, 22.                                                  |
+| `name`       | Name shown; without it, the secret's name.                             |
+| `folder`     | Folder shown; without it, the secret's folder.                         |
+| `role`       | Signing role, when it isn't the default one.                           |
+| `remote_dir` | Folder where the file browser starts.                                  |
+| `notes`      | Note shown when hovering with the mouse.                               |
+
+Don't keep passwords or keys in these secrets: anyone who sees the list can read them.
+
+### 4. Give people access
+
+    vault policy write mao-sshclient - <<'EOF'
+    path "secret/metadata/mao-sshclient"        { capabilities = ["list"] }
+    path "secret/metadata/mao-sshclient/*"      { capabilities = ["list"] }
+    path "secret/data/mao-sshclient/*"          { capabilities = ["read"] }
+    path "ssh-client-signer/sign/mao-sshclient" { capabilities = ["update"] }
+    EOF
+
+KV version 1 has no `metadata` or `data`: use `secret/mao-sshclient` and `secret/mao-sshclient/*` with `list` and
+`read`. Also keep the `default` policy, which lets a token look up, renew and revoke itself.
+
+Then attach the policy to the accounts, using the sign-in method your company uses:
+
+- **Username and password:** `vault write auth/userpass/users/ana password=… token_policies=mao-sshclient`
+- **Network account (LDAP / Active Directory):** `vault write auth/ldap/groups/infra policies=mao-sshclient`
+- **Browser (OIDC):** the role must accept the redirect address `http://localhost:8250/oidc/callback` in
+  `allowed_redirect_uris`, also registered with the sign-in provider.
+- **Token:** any token with the policy.
+
+Accounts with Vault's own second factor (Login MFA) can only sign in through the browser.
+
+### Removing someone's access
+
+Lock the account and revoke what it already has open in Vault (`vault lease revoke -prefix auth/userpass/login/ana`).
+From then on there are no new signatures; one already made is valid until it expires (5 minutes, in the example).
+Terminals that were already open stay open until they are closed, because the server only checks the signature at
+sign-in.
+
+### Checking
+
+Vault records every signature in its audit log, and the SSH server records who signed in: the certificate's ID
+carries the account used (for example, `vault-userpass-ana-…`).
+
+`tools/real-vault.sh` tests all of this with a temporary HashiCorp Vault and OpenSSH.

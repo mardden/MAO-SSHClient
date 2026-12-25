@@ -144,7 +144,7 @@ The program was called **Rusty SSH** up to version 0.3. A vault created under th
 
 The **Vault** button signs in to the company's HashiCorp Vault with the person's own account, lists the servers they
 may use and connects with temporary access signed by Vault, with no server key on the computer.
-The administrator sets up Vault and the servers following the `VAULT.md` guide (in Portuguese).
+The administrator sets up Vault and the servers following the `VAULT.md` guide.
 
 ### Build
 
