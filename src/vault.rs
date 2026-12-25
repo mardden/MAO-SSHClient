@@ -286,7 +286,8 @@ impl Vault {
             .decrypt(&XNonce::from(nonce), Payload { msg: &sealed, aad: &aad(&file.header) })
             .map(Zeroizing::new)
             .map_err(|_| VaultError::WrongPassword)?;
-        let data = serde_json::from_slice(&plain).map_err(|_| VaultError::Damaged)?;
+        let mut data: VaultData = serde_json::from_slice(&plain).map_err(|_| VaultError::Damaged)?;
+        data.company.forget_old_defaults();
         Ok(Self { path: path.to_owned(), header: file.header, key, last_nonce: file.nonce, data })
     }
 
@@ -705,6 +706,19 @@ mod tests {
         assert_eq!(with_lang(Lang::Pt, || error.to_string()), "Não foi possível acessar o arquivo do cofre: x");
         assert_eq!(with_lang(Lang::En, || error.to_string()), "Could not access the vault file: x");
         assert_eq!(with_lang(Lang::En, || VaultError::WrongPassword.to_string()), "Wrong master password.");
+    }
+
+    #[test]
+    fn a_vault_from_rusty_ssh_gets_the_new_vault_names_when_vault_was_never_set_up() {
+        let path = temp("v.json");
+        let mut v = Vault::create(&path, "Correta-123").unwrap();
+        v.data.company.servers = "secret/rusty-ssh".into();
+        v.data.company.ssh_role = "rusty-ssh".into();
+        v.save().unwrap();
+        let again = Vault::open(&path, "Correta-123").unwrap();
+        assert_eq!(again.data.company.servers, "secret/mao-sshclient");
+        assert_eq!(again.data.company.ssh_role, "mao-sshclient");
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
     #[test]

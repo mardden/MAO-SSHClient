@@ -105,6 +105,22 @@ impl Config {
         !self.address.is_empty()
     }
 
+    /// Every vault keeps this configuration, even one whose Vault was never set up, so a vault
+    /// made when the program was called Rusty SSH holds the defaults of then. Never set up: they
+    /// become today's. Set up: they stay, because the company's Vault may use them.
+    pub fn forget_old_defaults(&mut self) {
+        if self.ready() {
+            return;
+        }
+        let usual = Self::default();
+        if self.servers == "secret/rusty-ssh" {
+            self.servers = usual.servers;
+        }
+        if self.ssh_role == "rusty-ssh" {
+            self.ssh_role = usual.ssh_role;
+        }
+    }
+
     fn login_mount(&self) -> &str {
         let mount = self.mount.trim().trim_matches('/');
         if mount.is_empty() { self.method.usual_mount() } else { mount }
@@ -815,6 +831,20 @@ mod tests {
         assert_eq!(ok("GET /oidc/callback?error=denied&state=xy HTTP/1.1\r\n"), Some(None));
         assert_eq!(ok("GET /favicon.ico HTTP/1.1\r\n"), None);
         assert_eq!(ok(""), None);
+    }
+
+    #[test]
+    fn old_default_names_go_only_where_vault_was_never_set_up() {
+        let old = Config { servers: "secret/rusty-ssh".into(), ssh_role: "rusty-ssh".into(), ..Config::default() };
+        let mut never = old.clone();
+        never.forget_old_defaults();
+        assert_eq!((never.servers.as_str(), never.ssh_role.as_str()), ("secret/mao-sshclient", "mao-sshclient"));
+        let mut set_up = Config { address: "https://vault.exemplo:8200".into(), ..old.clone() };
+        set_up.forget_old_defaults();
+        assert_eq!((set_up.servers.as_str(), set_up.ssh_role.as_str()), ("secret/rusty-ssh", "rusty-ssh"));
+        let mut own = Config { servers: "kv/servidores".into(), ..Config::default() };
+        own.forget_old_defaults();
+        assert_eq!(own.servers, "kv/servidores", "names someone typed are never touched");
     }
 
     #[test]

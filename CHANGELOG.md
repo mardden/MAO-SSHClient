@@ -26,7 +26,8 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
 - Novo nome: **MAO-SSHClient** (antes Rusty SSH). Os arquivos para baixar, o comando do Linux (`mao-sshclient`) e o
   aplicativo do Mac mudaram de nome. Um cofre e uma pasta de logs com o nome antigo continuam sendo usados.
 - Nomes padrão no Vault da empresa: `secret/mao-sshclient` e a função `mao-sshclient`. Quem já tinha configurado o
-  Vault no programa continua com os nomes antigos; o `VAULT.md` explica o que fazer num Vault preparado antes.
+  Vault no programa, com o endereço preenchido, continua com os nomes antigos; num cofre em que ele nunca foi
+  configurado, os nomes novos entram sozinhos; o `VAULT.md` explica o que fazer num Vault preparado antes.
 - Os pacotes `.deb` funcionam a partir do Ubuntu 20.04 e do Debian 10 (antes, só no Ubuntu 26.04 em diante).
 
 **Segurança**
@@ -49,7 +50,8 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
 - New name: **MAO-SSHClient** (formerly Rusty SSH). The download files, the Linux command (`mao-sshclient`) and the Mac
   app were renamed. A vault and a log folder under the old name are still used.
 - Default names in the company's Vault: `secret/mao-sshclient` and the role `mao-sshclient`. Anyone who had already set
-  up Vault in the program keeps the old names; `VAULT.md` explains what to do with a Vault prepared before.
+  up Vault in the program, with its address filled in, keeps the old names; in a vault where it was never set up, the
+  new names come in on their own; `VAULT.md` explains what to do with a Vault prepared before.
 - The `.deb` packages run on Ubuntu 20.04 and Debian 10 and later (before, only Ubuntu 26.04 and later).
 
 **Security**

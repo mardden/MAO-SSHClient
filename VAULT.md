@@ -23,9 +23,9 @@ Os nomes a seguir são os que o programa já traz preenchidos. Se usar outros, a
 **Vault → Configuração**.
 
 > **Vault preparado quando o programa se chamava Rusty SSH:** os nomes eram `secret/rusty-ssh` (servidores) e
-> `rusty-ssh` (função de assinatura). Quem já tinha configurado o Vault no programa continua com esses nomes. Uma pessoa
-> nova recebe os nomes novos: ou o administrador cria também `secret/mao-sshclient` e a função `mao-sshclient`, ou a
-> pessoa digita os nomes antigos em **Vault → Configuração**.
+> `rusty-ssh` (função de assinatura). Quem já tinha configurado o Vault no programa, com o endereço preenchido, continua
+> com esses nomes. Quem nunca configurou recebe os nomes novos, mesmo num cofre antigo: ou o administrador cria também
+> `secret/mao-sshclient` e a função `mao-sshclient`, ou a pessoa digita os nomes antigos em **Vault → Configuração**.
 
 ### 1. Ligar a assinatura SSH no Vault
 
@@ -141,9 +141,9 @@ The names below are the ones the program fills in by default. If you use others,
 **Vault → Configuration**.
 
 > **Vault set up when the program was called Rusty SSH:** the names were `secret/rusty-ssh` (servers) and `rusty-ssh`
-> (signing role). Anyone who had already set up Vault in the program keeps those names. A new person gets the new
-> names: either the administrator also creates `secret/mao-sshclient` and the role `mao-sshclient`, or the person types
-> the old names in **Vault → Configuration**.
+> (signing role). Anyone who had already set up Vault in the program, with its address filled in, keeps those names.
+> Anyone who never set it up gets the new names, even in an old vault: either the administrator also creates
+> `secret/mao-sshclient` and the role `mao-sshclient`, or the person types the old names in **Vault → Configuration**.
 
 ### 1. Turn on SSH signing in Vault
 
