@@ -122,5 +122,9 @@ jobs:
           | Mac com processador Apple (M1+), macOS 11+ | \`MAO-SSHClient_${version}_mac-arm64.zip\`: abra e arraste para Aplicativos |
 
           Os arquivos não têm assinatura paga: na primeira vez o Windows, o antivírus ou o macOS podem avisar. O README explica como abrir.
+          The files have no paid signature: Windows, your antivirus or macOS may warn you the first time. The README explains how to open them.
+
           EOF
+          # What changed in this version, from CHANGELOG.md: from its heading to the next version's.
+          awk -v v="## [$version]" 'index($0, v) == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md >> notes.md
           gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "MAO-SSHClient $version" --notes-file notes.md

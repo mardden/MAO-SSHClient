@@ -1,0 +1,96 @@
+# Changelog
+
+Todas as mudanças que importam para quem usa o programa, da mais nova para a mais antiga. Cada versão aparece em
+português e em inglês. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e os números de
+versão seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+Every change that matters to people using the program, newest first. Each version is written in Portuguese and in
+English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow
+[Semantic Versioning](https://semver.org/).
+
+## [0.42.0] — ainda não publicada / not released yet
+
+### Português
+
+**Adicionado**
+- O programa agora fala inglês dos EUA, além de português do Brasil. Ele segue o idioma do sistema, e em
+  **Ajustes → Idioma** dá para fixar um dos dois; a tela muda na hora.
+- Opção `--lang pt-BR|en-US` para abrir o programa num idioma só daquela vez.
+- Pacote `.rpm` para Red Hat, Rocky, Alma (versão 8 em diante) e Fedora.
+- A receita do GitHub gera os quatro pacotes (Windows, Ubuntu/Debian, Red Hat/Fedora e Mac) a cada envio e publica o
+  release de cada versão nova enviada para `main`.
+- O programa do Windows também pode ser gerado no Linux.
+- README em português e inglês, e este CHANGELOG.
+
+**Mudado**
+- Novo nome: **MAO-SSHClient** (antes Rusty SSH). Os arquivos para baixar, o comando do Linux (`mao-sshclient`) e o
+  aplicativo do Mac mudaram de nome. Um cofre e uma pasta de logs com o nome antigo continuam sendo usados.
+- Nomes padrão no Vault da empresa: `secret/mao-sshclient` e a função `mao-sshclient`. Quem já tinha configurado o
+  Vault no programa continua com os nomes antigos; o `VAULT.md` explica o que fazer num Vault preparado antes.
+- Os pacotes `.deb` funcionam a partir do Ubuntu 20.04 e do Debian 10 (antes, só no Ubuntu 26.04 em diante).
+
+**Segurança**
+- Um download não apaga mais, sem aviso, um arquivo com o nome temporário (`.parcial`) que já existia na pasta.
+- Arquivos `.doc`, `.xls` e `.ppt` vindos do servidor, que podem trazer macros, abrem como texto, e não mais no Office.
+
+### English
+
+**Added**
+- The program now speaks US English as well as Brazilian Portuguese. It follows the system's language, and
+  **Settings → Language** pins either one; the screen switches at once.
+- `--lang pt-BR|en-US` option to open the program in a language just that one time.
+- `.rpm` package for Red Hat, Rocky, Alma (version 8 and later) and Fedora.
+- The GitHub workflow builds the four packages (Windows, Ubuntu/Debian, Red Hat/Fedora and Mac) on every push and
+  publishes the release of each new version pushed to `main`.
+- The Windows program can also be built on Linux.
+- README in Portuguese and English, and this CHANGELOG.
+
+**Changed**
+- New name: **MAO-SSHClient** (formerly Rusty SSH). The download files, the Linux command (`mao-sshclient`) and the Mac
+  app were renamed. A vault and a log folder under the old name are still used.
+- Default names in the company's Vault: `secret/mao-sshclient` and the role `mao-sshclient`. Anyone who had already set
+  up Vault in the program keeps the old names; `VAULT.md` explains what to do with a Vault prepared before.
+- The `.deb` packages run on Ubuntu 20.04 and Debian 10 and later (before, only Ubuntu 26.04 and later).
+
+**Security**
+- A download no longer silently deletes a file that already had the temporary name (`.parcial`) in the folder.
+- `.doc`, `.xls` and `.ppt` files from the server, which can carry macros, open as text instead of in Office.
+
+## [0.3.1]
+
+### Português
+
+Versão feita fora deste projeto, como Rusty SSH. O código dela não está aqui, então suas mudanças não estão
+registradas.
+
+### English
+
+A version made outside this project, as Rusty SSH. Its code is not here, so its changes are not recorded.
+
+## [0.3.0]
+
+### Português
+
+Primeira versão registrada, ainda como **Rusty SSH**, só em português.
+
+- Terminais em abas, com a tela dividida em 1, 2 ou 4 partes, e MultiExec para digitar em vários ao mesmo tempo.
+- Navegador de arquivos (SFTP): enviar, baixar, editar, renomear e apagar.
+- Cofre criptografado (Argon2id e XChaCha20-Poly1305) com conexões, senhas e chaves; exportar e importar.
+- Login por senha, chave, código (keyboard-interactive) e servidor de salto; aviso forte se a identidade do servidor
+  mudar.
+- Acesso temporário assinado pelo HashiCorp Vault da empresa.
+- Gravação da saída das sessões em arquivos `.log`.
+- Programa do Windows; pacotes para Ubuntu 26.04 e para Mac com processador Apple.
+
+### English
+
+First recorded version, still as **Rusty SSH**, in Portuguese only.
+
+- Terminals in tabs, with the screen split in 1, 2 or 4 panes, and MultiExec to type into several at once.
+- File browser (SFTP): upload, download, edit, rename and delete.
+- Encrypted vault (Argon2id and XChaCha20-Poly1305) with connections, passwords and keys; export and import.
+- Sign-in with password, key, one-time codes (keyboard-interactive) and jump host; a strong warning if the server's
+  identity changes.
+- Temporary access signed by the company's HashiCorp Vault.
+- Session output saved to `.log` files.
+- Windows program; packages for Ubuntu 26.04 and for Macs with Apple silicon.

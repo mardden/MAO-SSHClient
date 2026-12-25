@@ -22,6 +22,7 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 | `src/vault.rs` | cofre local (Argon2id + XChaCha20-Poly1305), exportar e importar |
 | `src/company.rs` | HashiCorp Vault: login, lista de servidores, assinatura da chave |
 | `src/theme.rs` | cores, fontes e componentes comuns |
+| `src/i18n.rs` | os dois idiomas: escolha, idioma do sistema, `tr!` e `trf!` |
 | `src/demo.rs` | só com `--features devtools`: cenas com servidores de teste |
 | `tests/` | testes de conexão; `tests/support/` tem um servidor SSH/SFTP e um Vault de mentira |
 | `packaging/` | receitas dos pacotes de Windows, Ubuntu e Mac |
@@ -57,9 +58,10 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
 ## Decisões que devem continuar
 
 - O cofre inteiro é cifrado, inclusive endereços e usuários. Mudou o formato? Continue abrindo os cofres antigos.
-- O programa se chamava Rusty SSH até a versão 0.42.0. Um cofre que só existe na pasta antiga (`rusty-ssh`) e logs
-  na pasta antiga (`Rusty SSH/logs`) continuam sendo usados; não remova essa compatibilidade. O nome de exibição é
-  `MAO-SSHClient`; o comando, os pacotes do Linux e os nomes no Vault da empresa usam `mao-sshclient`.
+- O programa se chamava Rusty SSH até a versão 0.3; o nome MAO-SSHClient começa na 0.42.0. Um cofre que só existe na
+  pasta antiga (`rusty-ssh`) e logs na pasta antiga (`Rusty SSH/logs`) continuam sendo usados; não remova essa
+  compatibilidade. O nome de exibição é `MAO-SSHClient`; o comando, os pacotes do Linux e os nomes no Vault da empresa
+  usam `mao-sshclient`.
 - O token e as chaves do HashiCorp Vault ficam só na memória; nunca vão para o disco.
 - Servidor desconhecido só é usado depois de um "sim"; identidade trocada gera um aviso forte.
 - Se o acesso assinado falhar, não tente a senha por conta própria.
@@ -67,9 +69,15 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
 - Fim de sessão: Enter ou Espaço fecha, R reconecta, S salva a saída.
 - Testes e cenas usam só servidores deste computador, nunca endereços reais. Não abra o cofre da pessoa em testes:
   use `--vault <arquivo>`.
-- Textos da tela em português; comentários e nomes no código em inglês. Sem marcas nem logotipos de terceiros.
+- Textos da tela em português do Brasil e inglês dos EUA, lado a lado com `tr!("pt", "en")` ou
+  `trf!("pt {x}", "en {x}")` (veja `src/i18n.rs`); nenhum texto de tela só num idioma. Comentários e nomes no código em
+  inglês. Sem marcas nem logotipos de terceiros.
+- O idioma segue o sistema, ou o escolhido em Ajustes, que fica num arquivo pequeno fora do cofre (`language`, na pasta
+  de configuração). Nos testes, use `i18n::with_lang`, nunca `i18n::set`: os testes rodam lado a lado.
 - `mechanics.json` só recebe valores com origem conhecida (`source`) ou marcados com `"estimated": true`.
-- Versão nova: mude `version` em `Cargo.toml`, compile para atualizar o `Cargo.lock` e ajuste os nomes no `README.md`.
+- Versão nova: mude `version` em `Cargo.toml`, compile para atualizar o `Cargo.lock`, registre as mudanças no
+  `CHANGELOG.md` (português e inglês) e ajuste os nomes no `README.md`. O release do GitHub usa o trecho do CHANGELOG.
+- `README.md` e `CHANGELOG.md` são escritos nos dois idiomas; mude os dois juntos.
 
 ## Ainda sem confirmação
 

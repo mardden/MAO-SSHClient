@@ -1,8 +1,67 @@
 # MAO-SSHClient
 
-Cliente SSH com navegador de arquivos (SFTP), tela dividida, MultiExec e um cofre criptografado para as conexões.
+[Português (Brasil)](#português-brasil) · [English (US)](#english-us) · [CHANGELOG](CHANGELOG.md)
 
-## Compilar
+---
+
+## Português (Brasil)
+
+Cliente SSH com navegador de arquivos (SFTP), tela dividida, MultiExec e um cofre criptografado para as conexões.
+Funciona no Windows, no Linux e no Mac, em português do Brasil e em inglês dos EUA.
+
+### Instalar
+
+Os pacotes prontos de cada versão ficam na página de releases do projeto no GitHub.
+
+| Sistema | Arquivo | Como instalar |
+|---|---|---|
+| Windows 10 e 11 (64 bits) | `MAO-SSHClient_<versão>_windows-x64.exe` | É só copiar e abrir; não tem instalador |
+| Ubuntu 20.04+, Debian 10+ | `mao-sshclient_<versão>_amd64.deb` | `sudo apt install ./mao-sshclient_<versão>_amd64.deb` |
+| Red Hat, Rocky, Alma 8+, Fedora | `mao-sshclient-<versão>-1.x86_64.rpm` | `sudo dnf install ./mao-sshclient-<versão>-1.x86_64.rpm` |
+| Mac com processador Apple (M1+), macOS 11+ | `MAO-SSHClient_<versão>_mac-arm64.zip` | Abra o `.zip` e arraste **MAO-SSHClient** para Aplicativos |
+
+Para remover no Linux: `sudo apt remove mao-sshclient` ou `sudo dnf remove mao-sshclient`.
+
+Os pacotes não têm assinatura paga, então o sistema pode avisar na primeira vez:
+
+- **Windows:** o Windows ou o antivírus pode avisar que o editor é desconhecido.
+- **Mac:** o macOS bloqueia na primeira vez. Tente abrir o programa, vá em **Ajustes do Sistema → Privacidade e
+  Segurança** e escolha **Abrir Mesmo Assim**. Se ainda assim não abrir, rode no Terminal
+  `xattr -dr com.apple.quarantine "/Applications/MAO-SSHClient.app"`. Depois permita o acesso à rede local, sem o qual
+  ele não alcança servidores da própria rede.
+
+### Idioma
+
+O programa segue o idioma do sistema: português num sistema em português, inglês em qualquer outro. Para fixar um
+idioma, use **Ajustes → Idioma**; a escolha vale para este computador e a tela muda na hora. A opção
+`--lang pt-BR` ou `--lang en-US` abre o programa num idioma só daquela vez.
+
+### Usar
+
+- `--vault <arquivo>` abre um cofre em outro lugar (um pen drive, por exemplo).
+- `--screenshot <imagem.png>` abre a janela, salva uma imagem dela e fecha.
+- `--lang pt-BR|en-US` escolhe o idioma só desta vez.
+
+O cofre é um único arquivo; **Ajustes** mostra onde ele está. Copie-o para levar as conexões a outro computador.
+Sem a senha mestra não há como abri-lo.
+
+Em **Ajustes** também dá para **exportar** o cofre (um arquivo criptografado, com a mesma senha mestra) e **importar**
+outro: as sessões dele entram no cofre atual. Em um computador sem cofre, a primeira tela oferece importar o arquivo
+inteiro.
+
+**Ajustes → Saída das sessões** salva o que cada sessão mostra em `nomedasessao-AAAAMMDD-HHMMSS.log`, na pasta
+escolhida. Vai só o texto, sem cores nem programas de tela cheia (editores, monitores), e sem criptografia.
+
+O programa se chamava **Rusty SSH** até a versão 0.3. Um cofre criado com o nome antigo continua sendo aberto
+normalmente.
+
+### Servidores do Vault da empresa
+
+O botão **Vault** entra no HashiCorp Vault da empresa com a conta da pessoa, lista os servidores liberados para ela e
+conecta com um acesso temporário assinado pelo Vault, sem nenhuma chave de servidor no computador.
+O administrador prepara o Vault e os servidores seguindo o guia `VAULT.md`.
+
+### Compilar
 
 Precisa do [Rust](https://rustup.rs). O mesmo comando vale para Windows, Linux e macOS:
 
@@ -10,51 +69,108 @@ Precisa do [Rust](https://rustup.rs). O mesmo comando vale para Windows, Linux e
 
 O programa fica em `target/release/`. No Linux basta ter também um compilador C (`gcc`).
 
-Para o Windows, `sh packaging/windows/build-exe.sh` cria em `dist/` um programa de arquivo único, sem instalador: é só
-copiar e abrir. Roda no Git Bash do Windows ou no Linux (que precisa do que o começo do script lista). Ele não tem
-assinatura paga, então o Windows ou o antivírus pode avisar na primeira vez.
+Os pacotes são feitos por estas receitas, todas com resultado em `dist/`:
 
-Os pacotes do Linux são feitos no Linux e servem para computadores de 64 bits (Intel/AMD). Precisam do que o começo de
-`packaging/linux/build-program.sh` lista.
+- **Windows:** `sh packaging/windows/build-exe.sh`, no Git Bash do Windows ou no Linux (que precisa do que o começo do
+  script lista).
+- **Ubuntu e Debian:** `sh packaging/linux/build-deb.sh`, no Linux.
+- **Red Hat, Rocky, Alma e Fedora:** `sh packaging/linux/build-rpm.sh`, no Linux.
+- **Mac:** `sh packaging/macos/build-app.sh`, em um Mac ou no Linux.
+- **Todos de uma vez, com os testes:** `sh tools/pack.sh`, no Linux.
 
-- **Ubuntu e Debian** (Ubuntu 20.04, Debian 10 e mais novos): `sh packaging/linux/build-deb.sh`.
-  Para instalar: `sudo apt install ./mao-sshclient_0.42.0_amd64.deb`. Para remover: `sudo apt remove mao-sshclient`.
-- **Red Hat, Rocky, Alma e Fedora** (versão 8 e mais novas): `sh packaging/linux/build-rpm.sh`.
-  Para instalar: `sudo dnf install ./mao-sshclient-0.42.0-1.x86_64.rpm`. Para remover: `sudo dnf remove mao-sshclient`.
-
-Para Macs com processador Apple (M1 em diante, macOS 11 ou mais novo), `sh packaging/macos/build-app.sh` cria o
-aplicativo em `dist/`, tanto em um Mac como no Linux. Para instalar: abra o `.zip` no Mac e arraste **MAO-SSHClient** para
-Aplicativos. Ele não tem a assinatura paga da Apple, então o macOS o bloqueia na primeira vez: tente abri-lo, vá em
-**Ajustes do Sistema → Privacidade e Segurança** e escolha **Abrir Mesmo Assim**. Se ainda assim não abrir, rode no
-Terminal `xattr -dr com.apple.quarantine "/Applications/MAO-SSHClient.app"`. Depois permita o acesso à rede local, sem o qual
-ele não alcança servidores da própria rede.
+As receitas do Linux precisam do que o começo de `packaging/linux/build-program.sh` lista.
 
 No GitHub, a receita `.github/workflows/build.yml` roda a cada envio (push): testa nos três sistemas e gera os quatro
-pacotes (Windows, Ubuntu/Debian, Red Hat/Fedora e Mac), que ficam na página da execução. Quando o envio é para `main` e a
-versão do `Cargo.toml` ainda não tem release, ela também publica o release `v<versão>` com os quatro arquivos e marca
-o envio com essa versão. Para lançar uma versão nova, basta mudar `version` no `Cargo.toml` e enviar para `main`.
+pacotes, que ficam na página da execução. Quando o envio é para `main` e a versão do `Cargo.toml` ainda não tem
+release, ela também publica o release `v<versão>` com os quatro arquivos e marca o envio com essa versão. Para lançar
+uma versão nova, mude `version` no `Cargo.toml`, registre as mudanças no `CHANGELOG.md` e envie para `main`.
 
-## Usar
-
-- `--vault <arquivo>` abre um cofre em outro lugar (um pen drive, por exemplo).
-- `--screenshot <imagem.png>` abre a janela, salva uma imagem dela e fecha.
-
-O cofre é um único arquivo; **Ajustes** mostra onde ele está. Copie-o para levar as conexões a outro computador.
-Sem a senha mestra não há como abri-lo.
-
-Em **Ajustes** também dá para **exportar** o cofre (um arquivo criptografado, com a mesma senha mestra) e **importar** outro:
-as sessões dele entram no cofre atual. Em um computador sem cofre, a primeira tela oferece importar o arquivo inteiro.
-
-**Ajustes → Saída das sessões** salva o que cada sessão mostra em `nomedasessao-AAAAMMDD-HHMMSS.log`, na pasta escolhida.
-Vai só o texto, sem cores nem programas de tela cheia (editores, monitores), e sem criptografia.
-
-## Servidores do Vault da empresa
-
-O botão **Vault** entra no HashiCorp Vault da empresa com a conta da pessoa, lista os servidores liberados para ela e
-conecta com um acesso temporário assinado pelo Vault, sem nenhuma chave de servidor no computador.
-O administrador prepara o Vault e os servidores seguindo o guia `VAULT.md`.
-
-## Testar
+### Testar
 
 `cargo test` conecta de verdade a um pequeno servidor SSH que existe só dentro dos testes.
 No Linux, `tools/real-vault.sh` testa o acesso assinado com um HashiCorp Vault e um OpenSSH de verdade, temporários.
+
+---
+
+## English (US)
+
+SSH client with a file browser (SFTP), split view, MultiExec and an encrypted vault for your connections.
+Runs on Windows, Linux and Mac, in Brazilian Portuguese and US English.
+
+### Install
+
+Ready-made packages for each version are on the project's GitHub releases page.
+
+| System | File | How to install |
+|---|---|---|
+| Windows 10 and 11 (64-bit) | `MAO-SSHClient_<version>_windows-x64.exe` | Just copy it and open it; there is no installer |
+| Ubuntu 20.04+, Debian 10+ | `mao-sshclient_<version>_amd64.deb` | `sudo apt install ./mao-sshclient_<version>_amd64.deb` |
+| Red Hat, Rocky, Alma 8+, Fedora | `mao-sshclient-<version>-1.x86_64.rpm` | `sudo dnf install ./mao-sshclient-<version>-1.x86_64.rpm` |
+| Mac with Apple silicon (M1+), macOS 11+ | `MAO-SSHClient_<version>_mac-arm64.zip` | Open the `.zip` and drag **MAO-SSHClient** to Applications |
+
+To remove it on Linux: `sudo apt remove mao-sshclient` or `sudo dnf remove mao-sshclient`.
+
+The packages have no paid signature, so the system may warn you the first time:
+
+- **Windows:** Windows or your antivirus may say the publisher is unknown.
+- **Mac:** macOS blocks it the first time. Try to open it, go to **System Settings → Privacy & Security** and choose
+  **Open Anyway**. If it still won't open, run `xattr -dr com.apple.quarantine "/Applications/MAO-SSHClient.app"` in
+  Terminal. Then allow local network access, or it can't reach servers on your own network.
+
+### Language
+
+The program follows the system's language: Portuguese on a Portuguese system, English on any other. To pin a language,
+use **Settings → Language**; the choice applies to this computer and the screen switches at once. The option
+`--lang pt-BR` or `--lang en-US` opens the program in a language just that one time.
+
+### Use
+
+- `--vault <file>` opens a vault somewhere else (a USB drive, for example).
+- `--screenshot <picture.png>` opens the window, saves a picture of it and closes.
+- `--lang pt-BR|en-US` picks the language just this once.
+
+The vault is a single file; **Settings** shows where it is. Copy it to take your connections to another computer.
+Without the master password there is no way to open it.
+
+**Settings** can also **export** the vault (an encrypted file, with the same master password) and **import** another:
+its sessions join the current vault. On a computer with no vault, the first screen offers to import the whole file.
+
+**Settings → Session output** saves what each session shows to `sessionname-YYYYMMDD-HHMMSS.log`, in the chosen folder.
+Only the text goes there, without colors or full-screen programs (editors, monitors), and without encryption.
+
+The program was called **Rusty SSH** up to version 0.3. A vault created under the old name still opens normally.
+
+### The company's Vault servers
+
+The **Vault** button signs in to the company's HashiCorp Vault with the person's own account, lists the servers they
+may use and connects with temporary access signed by Vault, with no server key on the computer.
+The administrator sets up Vault and the servers following the `VAULT.md` guide (in Portuguese).
+
+### Build
+
+You need [Rust](https://rustup.rs). The same command works on Windows, Linux and macOS:
+
+    cargo build --release
+
+The program ends up in `target/release/`. On Linux you also need a C compiler (`gcc`).
+
+The packages are made by these scripts, all writing to `dist/`:
+
+- **Windows:** `sh packaging/windows/build-exe.sh`, in Git Bash on Windows or on Linux (which needs what the top of
+  the script lists).
+- **Ubuntu and Debian:** `sh packaging/linux/build-deb.sh`, on Linux.
+- **Red Hat, Rocky, Alma and Fedora:** `sh packaging/linux/build-rpm.sh`, on Linux.
+- **Mac:** `sh packaging/macos/build-app.sh`, on a Mac or on Linux.
+- **All at once, with the tests:** `sh tools/pack.sh`, on Linux.
+
+The Linux scripts need what the top of `packaging/linux/build-program.sh` lists.
+
+On GitHub, `.github/workflows/build.yml` runs on every push: it tests on the three systems and builds the four
+packages, which stay on the run's page. When the push is to `main` and the version in `Cargo.toml` has no release yet,
+it also publishes the release `v<version>` with the four files and tags the commit with that version. To ship a new
+version, change `version` in `Cargo.toml`, record the changes in `CHANGELOG.md` and push to `main`.
+
+### Test
+
+`cargo test` really connects to a small SSH server that exists only inside the tests.
+On Linux, `tools/real-vault.sh` tests signed access with a real, temporary HashiCorp Vault and OpenSSH.
