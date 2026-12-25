@@ -757,14 +757,14 @@ impl App {
                 let text = trf!(
                     "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?2004l\x1b[?1l\x1b[0m\x1b[?25h\r\n\
                      {reason}\x1b[1;33m■ Conexão encerrada\x1b[0m\r\n\
-                     \x1b[1;36mEnter\x1b[0m/\x1b[1;36mEspaço\x1b[0m fecha a aba · \
-                     \x1b[1;36mR\x1b[0m conecta de novo · \
-                     \x1b[1;36mS\x1b[0m guarda o que apareceu aqui num arquivo\r\n",
+                     \x20 \x1b[1;36mEnter\x1b[0m/\x1b[1;36mEspaço\x1b[0m   fecha a aba\r\n\
+                     \x20 \x1b[1;36mR\x1b[0m              conecta de novo\r\n\
+                     \x20 \x1b[1;36mS\x1b[0m              guarda o que apareceu aqui num arquivo\r\n",
                     "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?2004l\x1b[?1l\x1b[0m\x1b[?25h\r\n\
                      {reason}\x1b[1;33m■ Connection closed\x1b[0m\r\n\
-                     \x1b[1;36mEnter\x1b[0m/\x1b[1;36mSpace\x1b[0m closes the tab · \
-                     \x1b[1;36mR\x1b[0m connects again · \
-                     \x1b[1;36mS\x1b[0m keeps what appeared here in a file\r\n"
+                     \x20 \x1b[1;36mEnter\x1b[0m/\x1b[1;36mSpace\x1b[0m   closes the tab\r\n\
+                     \x20 \x1b[1;36mR\x1b[0m             connects again\r\n\
+                     \x20 \x1b[1;36mS\x1b[0m             keeps what appeared here in a file\r\n"
                 );
                 tab.terminal.lock().unwrap().feed(text.as_bytes());
                 tab.state = State::Ended(why);
