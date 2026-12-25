@@ -1,4 +1,4 @@
-//! The main window: toolbar, tabs, split panes, broadcast typing and the keyboard.
+//! The main window: toolbar, tabs, split panes, MultiCast and the keyboard.
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -649,8 +649,8 @@ impl App {
             self.multi = false;
         } else if self.tabs.iter().filter(|t| t.connected()).count() < 2 {
             self.say(tr!(
-                "Transmitir precisa de pelo menos duas conexões abertas.",
-                "Broadcast needs at least two open connections."
+                "O MultiCast precisa de pelo menos duas conexões abertas.",
+                "MultiCast needs at least two open connections."
             ));
         } else {
             self.multi = true;
@@ -889,7 +889,7 @@ impl App {
         }
     }
 
-    /// To the active terminal, or to every included one while broadcasting.
+    /// To the active terminal, or to every included one in MultiCast.
     pub(crate) fn deliver(&self, input: &Input) {
         if self.multi {
             self.tabs.iter().filter(|t| t.multi).for_each(|t| t.input(input));
@@ -1182,7 +1182,7 @@ impl App {
                     }
                 }
             });
-            if ribbon_button(ui, icon::BROADCAST, tr!("Transmitir", "Broadcast"), ACCENT, self.multi, tr!("Digitar em todos os terminais ao mesmo tempo", "Type in all terminals at once")).clicked() {
+            if ribbon_button(ui, icon::BROADCAST, "MultiCast", ACCENT, self.multi, tr!("Digitar em todos os terminais ao mesmo tempo", "Type in all terminals at once")).clicked() {
                 act = Some(Action::Multi);
             }
             ui.separator();
@@ -1604,16 +1604,16 @@ impl App {
             ui.label(RichText::new(icon::BROADCAST).size(17.0));
             let narrow = ui.available_width() < 700.0;
             let text = if narrow {
-                tr!("Transmitir", "Broadcast")
+                "MultiCast"
             } else {
                 tr!(
-                    "Transmitindo: o que você digitar vai para todos os terminais marcados.",
-                    "Broadcasting: what you type goes to all checked terminals."
+                    "MultiCast: o que você digitar vai para todos os terminais marcados.",
+                    "MultiCast: what you type goes to all checked terminals."
                 )
             };
             ui.label(RichText::new(text).strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(tr!("Parar de transmitir", "Stop broadcasting")).clicked() {
+                if ui.button(tr!("Sair do MultiCast", "Leave MultiCast")).clicked() {
                     self.actions.push(Action::Multi);
                 }
                 ui.menu_button(trf!("Seleção {}", "Selection {}", icon::CARET_DOWN), |ui| {
@@ -1671,7 +1671,7 @@ impl App {
         let options = ViewOptions {
             font_size: self.settings.font_size,
             copy_on_select: self.settings.copy_on_select,
-            // While broadcasting every included terminal shows a live cursor.
+            // In MultiCast every included terminal shows a live cursor.
             focused: if self.multi { tab.multi && self.was_focused } else { focused },
         };
         let out = term::view(ui, rect, widget, &tab.terminal, &options);

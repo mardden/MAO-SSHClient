@@ -34,7 +34,7 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
   Vault no programa, com o endereço preenchido, continua com os nomes antigos; num cofre em que ele nunca foi
   configurado, os nomes novos entram sozinhos; o `VAULT.md` explica o que fazer num Vault preparado antes.
 - Os pacotes `.deb` funcionam a partir do Ubuntu 20.04 e do Debian 10 (antes, só no Ubuntu 26.04 em diante).
-- O modo de digitar em vários terminais ao mesmo tempo se chama **Transmitir**.
+- O modo de digitar em vários terminais ao mesmo tempo se chama **MultiCast**.
 - Novo aviso de fim de conexão no terminal, com as mesmas teclas: Enter ou Espaço fecha, R conecta de novo, S guarda
   a saída num arquivo.
 
@@ -66,7 +66,7 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
   up Vault in the program, with its address filled in, keeps the old names; in a vault where it was never set up, the
   new names come in on their own; `VAULT.md` explains what to do with a Vault prepared before.
 - The `.deb` packages run on Ubuntu 20.04 and Debian 10 and later (before, only Ubuntu 26.04 and later).
-- The mode for typing into several terminals at once is called **Broadcast**.
+- The mode for typing into several terminals at once is called **MultiCast**.
 - New end-of-connection notice in the terminal, with the same keys: Enter or Space closes, R connects again, S keeps
   the output in a file.
 

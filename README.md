@@ -6,7 +6,7 @@
 
 ## Português (Brasil)
 
-Cliente SSH com navegador de arquivos (SFTP), tela dividida, digitação em vários terminais ao mesmo tempo e um cofre criptografado para as conexões.
+Cliente SSH com navegador de arquivos (SFTP), tela dividida, MultiCast (digitar em vários terminais ao mesmo tempo) e um cofre criptografado para as conexões.
 Funciona no Windows, no Linux e no Mac, em português do Brasil e em inglês dos EUA.
 
 ### Instalar
@@ -99,7 +99,7 @@ No Linux, `tools/real-vault.sh` testa o acesso assinado com um HashiCorp Vault e
 
 ## English (US)
 
-SSH client with a file browser (SFTP), split view, typing into several terminals at once and an encrypted vault for your connections.
+SSH client with a file browser (SFTP), split view, MultiCast (typing into several terminals at once) and an encrypted vault for your connections.
 Runs on Windows, Linux and Mac, in Brazilian Portuguese and US English.
 
 ### Install

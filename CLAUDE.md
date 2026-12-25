@@ -1,7 +1,7 @@
 # MAO-SSHClient: guia para quem mantém o código
 
 Cliente SSH de janela em Rust (eframe/egui) para Windows, Linux e macOS: terminais, navegador de arquivos SFTP, tela
-dividida, transmissão para vários terminais, cofre criptografado e acesso temporário assinado pelo HashiCorp Vault. O comportamento segue um
+dividida, MultiCast (digitar em vários terminais), cofre criptografado e acesso temporário assinado pelo HashiCorp Vault. O comportamento segue um
 cliente SSH comercial para Windows, estudado antes; o que veio dele está em `MECHANICS.md` e `mechanics.json`, com a
 origem de cada valor. Esses dois arquivos ficam só no computador de quem mantém o projeto: estão no `.gitignore` e
 nunca vão para o repositório, que é público.
@@ -13,7 +13,7 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 | Arquivo | Conteúdo |
 |---|---|
 | `src/main.rs` | opções de linha de comando e abertura da janela |
-| `src/app.rs` | janela principal, abas, divisão, transmissão, atalhos, ações |
+| `src/app.rs` | janela principal, abas, divisão, MultiCast, atalhos, ações |
 | `src/sidebar.rs` | lateral: sessões salvas e navegador de arquivos |
 | `src/dialogs.rs` | todas as perguntas e formulários; aparece um por vez |
 | `src/session.rs` | o que a tela sabe de cada conexão aberta |
