@@ -868,7 +868,7 @@ impl App {
                 ui.end_row();
                 ui.label(tr!("Entrar com", "Sign in with"));
                 egui::ComboBox::from_id_salt("company-method").width(wide).selected_text(f.c.method.label()).show_ui(ui, |ui| {
-                    for (method, label) in Method::ALL {
+                    for (method, label) in Method::all() {
                         ui.selectable_value(&mut f.c.method, method, label);
                     }
                 });

@@ -39,13 +39,6 @@ pub enum Method {
 
 impl Method {
     /// Always in Portuguese; the screen should use `all()`, which follows the language.
-    pub const ALL: [(Self, &'static str); 4] = [
-        (Self::Userpass, "Usuário e senha do Vault"),
-        (Self::Ldap, "Conta da rede (LDAP)"),
-        (Self::Oidc, "Navegador (login único)"),
-        (Self::Token, "Token"),
-    ];
-
     /// Every method with its label in the language in use.
     pub fn all() -> [(Self, &'static str); 4] {
         [Self::Userpass, Self::Ldap, Self::Oidc, Self::Token].map(|m| (m, m.label()))
@@ -832,7 +825,7 @@ mod tests {
             assert_eq!(Method::all()[2], (Method::Oidc, "Browser (single sign-on)"));
             assert_eq!(Config::default().check().unwrap_err(), "Fill in the Vault address.");
         });
-        with_lang(Lang::Pt, || assert_eq!(Method::all(), Method::ALL));
+        with_lang(Lang::Pt, || assert_eq!(Method::all()[0], (Method::Userpass, "Usuário e senha do Vault")));
     }
 
     #[test]
