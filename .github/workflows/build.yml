@@ -1,7 +1,7 @@
 # Every push: tests on the three systems and builds the four packages (.exe, .deb, .rpm, Mac .zip).
 # A push to main whose version (Cargo.toml) has no release yet also publishes the release
 # v<version> with the four files, and marks that commit with the tag v<version>.
-# To publish a new release: change `version` in Cargo.toml (see AGENTS.md) and push to main.
+# To publish a new release: change `version` in Cargo.toml (see CLAUDE.md) and push to main.
 name: build
 on:
   push:

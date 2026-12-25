@@ -78,15 +78,3 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
 - Versão nova: mude `version` em `Cargo.toml`, compile para atualizar o `Cargo.lock`, registre as mudanças no
   `CHANGELOG.md` (português e inglês) e ajuste os nomes no `README.md`. O release do GitHub usa o trecho do CHANGELOG.
 - `README.md`, `CHANGELOG.md` e `VAULT.md` são escritos nos dois idiomas; mude as duas partes juntas.
-
-## Ainda sem confirmação
-
-- O aplicativo do Mac é compilado e tem a assinatura conferida, mas não foi testado em um Mac.
-- "Seguir a pasta do terminal" só foi testado com o servidor de teste.
-- A receita do GitHub (`.github/workflows/build.yml`) nunca foi executada: o projeto ainda não está no GitHub. Ela foi
-  conferida com o actionlint, e a etapa que publica o release foi simulada no Linux. A cada push ela testa e gera os
-  quatro pacotes; em `main`, publica o release `v<versão>` quando essa versão ainda não tem um.
-- O programa não foi comparado lado a lado com o original em uso.
-- O programa do Windows feito no Linux (0.42.0) abriu no Windows, mas não foi usado com servidores de verdade.
-  Os pacotes .deb e .rpm instalaram e rodaram em Ubuntu 20.04 e Rocky Linux 8 sem tela; a janela só foi vista no WSL.
-- Existe um `rusty-ssh_0.3.1.exe` feito fora deste projeto; o código dele não está aqui. A versão deste código é 0.42.0.
