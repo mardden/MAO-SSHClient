@@ -5,30 +5,54 @@ use std::path::PathBuf;
 
 use eframe::egui;
 use mao_sshclient::app::App;
+use mao_sshclient::i18n::{self, Lang};
 use mao_sshclient::vault::Vault;
+use mao_sshclient::{tr, trf};
 
 #[cfg(feature = "devtools")]
 mod demo;
 
-const USAGE: &str = "Uso: mao-sshclient [--vault <arquivo do cofre>] [--screenshot <imagem.png>]";
+fn usage() -> &'static str {
+    tr!(
+        "Uso: mao-sshclient [--vault <arquivo do cofre>] [--screenshot <imagem.png>] [--lang pt-BR|en-US]",
+        "Usage: mao-sshclient [--vault <vault file>] [--screenshot <picture.png>] [--lang pt-BR|en-US]"
+    )
+}
 
 #[derive(Default)]
 struct Options {
     screenshot: Option<PathBuf>,
     vault: Option<PathBuf>,
     demo: Option<String>,
+    lang: Option<Lang>,
 }
 
 fn options() -> Result<Options, String> {
     let mut o = Options::default();
-    let mut args = std::env::args_os().skip(1);
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    // The language first, so every message below is already in it.
+    let asked = args.iter().position(|a| a == "--lang").and_then(|i| args.get(i + 1));
+    o.lang = asked.and_then(|l| l.to_str()).and_then(Lang::from_code);
+    i18n::start(o.lang);
+    let mut args = args.into_iter();
     while let Some(arg) = args.next() {
-        let mut value = || args.next().ok_or_else(|| format!("Falta um valor depois de {arg:?}.\n{USAGE}"));
+        let mut value = || {
+            args.next().ok_or_else(|| trf!("Falta um valor depois de {arg:?}.\n{}", "Missing a value after {arg:?}.\n{}", usage()))
+        };
         match arg.to_str() {
             Some("--screenshot") => o.screenshot = Some(value()?.into()),
             Some("--vault") => o.vault = Some(value()?.into()),
             Some("--demo") if cfg!(feature = "devtools") => o.demo = value()?.into_string().ok(),
-            _ => return Err(format!("Opção desconhecida: {arg:?}.\n{USAGE}")),
+            Some("--lang") => {
+                let text = value()?;
+                if o.lang.is_none() {
+                    return Err(trf!(
+                        "Idioma desconhecido: {text:?}. Use pt-BR ou en-US.",
+                        "Unknown language: {text:?}. Use pt-BR or en-US."
+                    ));
+                }
+            }
+            _ => return Err(trf!("Opção desconhecida: {arg:?}.\n{}", "Unknown option: {arg:?}.\n{}", usage())),
         }
     }
     Ok(o)
@@ -87,7 +111,7 @@ fn main() {
         }),
     );
     if let Err(e) = result {
-        eprintln!("Não foi possível abrir a janela: {e}");
+        eprintln!("{}", trf!("Não foi possível abrir a janela: {e}", "Could not open the window: {e}"));
         std::process::exit(1);
     }
 }

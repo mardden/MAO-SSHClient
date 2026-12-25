@@ -1,3 +1,6 @@
+#[macro_use]
+pub mod i18n;
+
 pub mod app;
 pub mod company;
 pub mod dialogs;
