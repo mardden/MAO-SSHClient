@@ -11,8 +11,8 @@ mod hashi;
 use std::path::PathBuf;
 
 use eframe::egui::{self, Event, Key, Modifiers};
-use rusty_ssh::app::{Action, App, Layout, Side};
-use rusty_ssh::vault::{AuthKind, Bookmark, KnownHost, Vault};
+use mao_sshclient::app::{Action, App, Layout, Side};
+use mao_sshclient::vault::{AuthKind, Bookmark, KnownHost, Vault};
 use server::{start, Login, TestServer};
 
 fn press(raw: &mut egui::RawInput, key: Key, modifiers: Modifiers) {
@@ -86,12 +86,12 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
     ]
     .map(|(name, folder, n)| {
         let data = serde_json::json!({ "host": "127.0.0.1", "port": servers[n].port, "user": "ana" });
-        (format!("rusty-ssh/{folder}{name}"), Some(data))
+        (format!("mao-sshclient/{folder}{name}"), Some(data))
     })
     .to_vec();
     if ["company-in", "company-wrong", "company-out", "company-lock"].iter().any(|s| scene.starts_with(s)) {
         vault.data.company =
-            rusty_ssh::company::Config { address: company.address.clone(), user: "ana".into(), ..Default::default() };
+            mao_sshclient::company::Config { address: company.address.clone(), user: "ana".into(), ..Default::default() };
     }
     let logs = std::path::absolute(base.join("logs")).unwrap();
     if scene.starts_with("record") {

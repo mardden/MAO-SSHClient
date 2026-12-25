@@ -10,10 +10,10 @@ mod server;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rusty_ssh::company::{self, off_thread, Config, Method, Session};
-use rusty_ssh::ssh::{self, Command, Event, HostAnswer, Target};
-use rusty_ssh::term::Terminal;
-use rusty_ssh::vault::{Bookmark, KnownHost};
+use mao_sshclient::company::{self, off_thread, Config, Method, Session};
+use mao_sshclient::ssh::{self, Command, Event, HostAnswer, Target};
+use mao_sshclient::term::Terminal;
+use mao_sshclient::vault::{Bookmark, KnownHost};
 use serde_json::json;
 use tokio::sync::mpsc;
 
@@ -66,10 +66,10 @@ async fn world() -> (hashi::TestVault, server::TestServer, Vec<KnownHost>) {
     let server = server::start(std::env::temp_dir(), login, "web").await;
     let known = vec![KnownHost { host: "127.0.0.1".into(), port: server.port, key: server.key.clone() }];
     vault.state.lock().unwrap().servers = vec![
-        ("rusty-ssh/web".into(), Some(json!({ "host": "127.0.0.1", "port": server.port, "user": "ana" }))),
-        ("rusty-ssh/Produção/banco 1".into(), Some(json!({ "host": "10.0.0.9", "user": "raiz", "name": "Banco" }))),
-        ("rusty-ssh/Produção/secreto".into(), None),
-        ("rusty-ssh/quebrado".into(), Some(json!({ "ip": "10.0.0.1" }))),
+        ("mao-sshclient/web".into(), Some(json!({ "host": "127.0.0.1", "port": server.port, "user": "ana" }))),
+        ("mao-sshclient/Produção/banco 1".into(), Some(json!({ "host": "10.0.0.9", "user": "raiz", "name": "Banco" }))),
+        ("mao-sshclient/Produção/secreto".into(), None),
+        ("mao-sshclient/quebrado".into(), Some(json!({ "ip": "10.0.0.1" }))),
     ];
     (vault, server, known)
 }

@@ -27,7 +27,7 @@ targets:         [ arm64-macos ]
 install-name:    '{name}'
 exports:
   - targets:         [ arm64-macos ]
-    symbols:         [ _rusty_ssh_unused_{short} ]
+    symbols:         [ _mao_sshclient_unused_{short} ]
 ...
 """
 

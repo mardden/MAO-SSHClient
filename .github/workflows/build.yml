@@ -109,18 +109,18 @@ jobs:
             exit 0
           fi
           ls -l dist
-          for f in "rusty-ssh_${version}_windows-x64.exe" "rusty-ssh_${version}_amd64.deb" \
-                   "rusty-ssh-${version}-1.x86_64.rpm" "rusty-ssh_${version}_mac-arm64.zip"; do
+          for f in "MAO-SSHClient_${version}_windows-x64.exe" "mao-sshclient_${version}_amd64.deb" \
+                   "mao-sshclient-${version}-1.x86_64.rpm" "MAO-SSHClient_${version}_mac-arm64.zip"; do
             [ -f "dist/$f" ] || { echo "missing dist/$f"; exit 1; }
           done
           cat > notes.md <<EOF
           | Sistema | Arquivo |
           | --- | --- |
-          | Windows 10 e 11 (64 bits) | \`rusty-ssh_${version}_windows-x64.exe\`: é só copiar e abrir |
-          | Ubuntu 20.04+, Debian 10+ | \`sudo apt install ./rusty-ssh_${version}_amd64.deb\` |
-          | Red Hat, Rocky, Alma 8+, Fedora | \`sudo dnf install ./rusty-ssh-${version}-1.x86_64.rpm\` |
-          | Mac com processador Apple (M1+), macOS 11+ | \`rusty-ssh_${version}_mac-arm64.zip\`: abra e arraste para Aplicativos |
+          | Windows 10 e 11 (64 bits) | \`MAO-SSHClient_${version}_windows-x64.exe\`: é só copiar e abrir |
+          | Ubuntu 20.04+, Debian 10+ | \`sudo apt install ./mao-sshclient_${version}_amd64.deb\` |
+          | Red Hat, Rocky, Alma 8+, Fedora | \`sudo dnf install ./mao-sshclient-${version}-1.x86_64.rpm\` |
+          | Mac com processador Apple (M1+), macOS 11+ | \`MAO-SSHClient_${version}_mac-arm64.zip\`: abra e arraste para Aplicativos |
 
           Os arquivos não têm assinatura paga: na primeira vez o Windows, o antivírus ou o macOS podem avisar. O README explica como abrir.
           EOF
-          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "Rusty SSH $version" --notes-file notes.md
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "MAO-SSHClient $version" --notes-file notes.md

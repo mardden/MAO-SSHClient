@@ -482,7 +482,7 @@ impl App {
     pub(crate) fn import_vault(&mut self, from: &Path, password: &str, replace: bool) -> Result<String, String> {
         let other = Vault::open(from, password).map_err(|e| match e {
             VaultError::WrongPassword => "Essa senha não abre o cofre do arquivo.".to_owned(),
-            VaultError::Damaged => "Esse arquivo não é um cofre do Rusty SSH, ou está danificado.".to_owned(),
+            VaultError::Damaged => "Esse arquivo não é um cofre do MAO-SSHClient, ou está danificado.".to_owned(),
             e => e.to_string(),
         })?;
         let vault = self.vault.as_mut().ok_or("O cofre está bloqueado.")?;
@@ -799,7 +799,7 @@ impl App {
         let base = match &self.edit_dir {
             Some(d) => d.clone(),
             None => {
-                let dir = std::env::temp_dir().join(format!("rusty-ssh-{:016x}", rand::random::<u64>()));
+                let dir = std::env::temp_dir().join(format!("mao-sshclient-{:016x}", rand::random::<u64>()));
                 private_dir(&dir)?;
                 self.edit_dir = Some(dir.clone());
                 dir

@@ -8,10 +8,10 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rusty_ssh::sftp::{Entry, Overwrite, SftpCommand, SftpEvent, Transfer, TransferState};
-use rusty_ssh::ssh::{self, Command, Event, HostAnswer, Target};
-use rusty_ssh::term::Terminal;
-use rusty_ssh::vault::{AuthKind, Bookmark, KnownHost};
+use mao_sshclient::sftp::{Entry, Overwrite, SftpCommand, SftpEvent, Transfer, TransferState};
+use mao_sshclient::ssh::{self, Command, Event, HostAnswer, Target};
+use mao_sshclient::term::Terminal;
+use mao_sshclient::vault::{AuthKind, Bookmark, KnownHost};
 use server::{start, Login, TestServer};
 use tokio::sync::mpsc;
 
@@ -20,7 +20,7 @@ struct Temp(PathBuf);
 
 impl Temp {
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!("rusty-ssh-test-{:x}", rand::random::<u64>()));
+        let dir = std::env::temp_dir().join(format!("mao-sshclient-test-{:x}", rand::random::<u64>()));
         std::fs::create_dir_all(dir.join("remoto/home/ana/projetos/site")).unwrap();
         std::fs::create_dir_all(dir.join("local")).unwrap();
         std::fs::write(dir.join("remoto/home/ana/leia-me.txt"), "olá\n").unwrap();
@@ -449,7 +449,7 @@ async fn cancelling_leaves_no_half_files() {
 async fn the_output_is_kept_in_a_file() {
     let temp = Temp::new();
     let server = start(temp.remote(), password_login(), "web").await;
-    let plan = |name: &str| rusty_ssh::record::Plan { folder: temp.local(name), name: "Site".into() };
+    let plan = |name: &str| mao_sshclient::record::Plan { folder: temp.local(name), name: "Site".into() };
     let mut t = target(&server, with_password("certa"));
     t.record = Some(plan("um"));
     let mut c = connect(t);

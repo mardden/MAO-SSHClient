@@ -140,7 +140,7 @@ impl App {
             ui.add_space(if split { 10.0 } else { (ui.available_height() * 0.16).min(110.0) });
             if !split {
                 ui.label(RichText::new(icon::TERMINAL_WINDOW).size(58.0).color(ACCENT));
-                ui.heading("Rusty SSH");
+                ui.heading("MAO-SSHClient");
             }
             let text = if items.is_empty() {
                 "Crie uma sessão ou digite um endereço na caixa de conexão rápida."

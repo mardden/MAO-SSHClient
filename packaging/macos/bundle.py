@@ -1,7 +1,7 @@
 """Puts the Mac application together, and packs it once signed.
 
-    bundle.py app <program> <version> <Rusty SSH.app>    the application folder, with its icon
-    bundle.py zip <Rusty SSH.app> <file.zip>             the file to take to the Mac
+    bundle.py app <program> <version> <MAO-SSHClient.app>    the application folder, with its icon
+    bundle.py zip <MAO-SSHClient.app> <file.zip>             the file to take to the Mac
 """
 
 import math
@@ -23,7 +23,7 @@ def segment(px, py, ax, ay, bx, by):
 
 
 def picture(size):
-    """The same drawing as packaging/linux/rusty-ssh.svg, on its 128 x 128 grid."""
+    """The same drawing as packaging/linux/mao-sshclient.svg, on its 128 x 128 grid."""
     unit = 128 / size
     rows = bytearray()
     for j in range(size):
@@ -64,10 +64,10 @@ def app(program, version, out):
     contents = pathlib.Path(out) / "Contents"
     (contents / "MacOS").mkdir(parents=True, exist_ok=True)
     (contents / "Resources").mkdir(exist_ok=True)
-    shutil.copyfile(program, contents / "MacOS/rusty-ssh")
-    (contents / "MacOS/rusty-ssh").chmod(0o755)
+    shutil.copyfile(program, contents / "MacOS/mao-sshclient")
+    (contents / "MacOS/mao-sshclient").chmod(0o755)
     (contents / "Info.plist").write_text((HERE / "Info.plist").read_text("utf8").replace("@VERSION@", version), "utf8")
-    (contents / "Resources/rusty-ssh.icns").write_bytes(icon())
+    (contents / "Resources/mao-sshclient.icns").write_bytes(icon())
 
 
 def pack(folder, out):

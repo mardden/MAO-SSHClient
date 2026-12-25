@@ -3,15 +3,15 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>Rusty SSH</string>
+	<string>MAO-SSHClient</string>
 	<key>CFBundleDisplayName</key>
-	<string>Rusty SSH</string>
+	<string>MAO-SSHClient</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.rusty-ssh</string>
+	<string>local.mao-sshclient</string>
 	<key>CFBundleExecutable</key>
-	<string>rusty-ssh</string>
+	<string>mao-sshclient</string>
 	<key>CFBundleIconFile</key>
-	<string>rusty-ssh</string>
+	<string>mao-sshclient</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleInfoDictionaryVersion</key>

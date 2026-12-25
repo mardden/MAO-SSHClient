@@ -1,4 +1,4 @@
-# Rusty SSH: guia para quem mantém o código
+# MAO-SSHClient: guia para quem mantém o código
 
 Cliente SSH de janela em Rust (eframe/egui) para Windows, Linux e macOS: terminais, navegador de arquivos SFTP, tela
 dividida, MultiExec, cofre criptografado e acesso temporário assinado pelo HashiCorp Vault. O comportamento segue um
@@ -30,7 +30,7 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 
     cargo build
     cargo test
-    target/debug/rusty-ssh --screenshot foto.png
+    target/debug/mao-sshclient --screenshot foto.png
 
 - `--screenshot` abre a janela sem tomar o foco, salva a imagem e fecha. Mantenha funcionando: é a forma de ver a tela.
 - Cenas prontas: `cargo build --features devtools` e `sh tools/shots.sh four multi files transfer`; as fotos vão para
@@ -57,6 +57,9 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
 ## Decisões que devem continuar
 
 - O cofre inteiro é cifrado, inclusive endereços e usuários. Mudou o formato? Continue abrindo os cofres antigos.
+- O programa se chamava Rusty SSH até a versão 0.42.0. Um cofre que só existe na pasta antiga (`rusty-ssh`) e logs
+  na pasta antiga (`Rusty SSH/logs`) continuam sendo usados; não remova essa compatibilidade. O nome de exibição é
+  `MAO-SSHClient`; o comando, os pacotes do Linux e os nomes no Vault da empresa usam `mao-sshclient`.
 - O token e as chaves do HashiCorp Vault ficam só na memória; nunca vão para o disco.
 - Servidor desconhecido só é usado depois de um "sim"; identidade trocada gera um aviso forte.
 - Se o acesso assinado falhar, não tente a senha por conta própria.

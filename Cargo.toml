@@ -1,16 +1,16 @@
 [package]
-name = "rusty-ssh"
+name = "mao-sshclient"
 version = "0.42.0"
 edition = "2021"
 description = "SSH client with file browser, split view, multi-exec and an encrypted vault"
-default-run = "rusty-ssh"
+default-run = "mao-sshclient"
 
 [lib]
-name = "rusty_ssh"
+name = "mao_sshclient"
 path = "src/lib.rs"
 
 [[bin]]
-name = "rusty-ssh"
+name = "mao-sshclient"
 path = "src/main.rs"
 
 [features]
@@ -24,9 +24,9 @@ release = "1"
 license = "Proprietary"
 summary = "SSH client with files, split view and an encrypted vault"
 assets = [
-    { source = "target/release/rusty-ssh", dest = "/usr/bin/rusty-ssh", mode = "755" },
-    { source = "packaging/linux/rusty-ssh.desktop", dest = "/usr/share/applications/rusty-ssh.desktop", mode = "644" },
-    { source = "packaging/linux/rusty-ssh.svg", dest = "/usr/share/icons/hicolor/scalable/apps/rusty-ssh.svg", mode = "644" },
+    { source = "target/release/mao-sshclient", dest = "/usr/bin/mao-sshclient", mode = "755" },
+    { source = "packaging/linux/mao-sshclient.desktop", dest = "/usr/share/applications/mao-sshclient.desktop", mode = "644" },
+    { source = "packaging/linux/mao-sshclient.svg", dest = "/usr/share/icons/hicolor/scalable/apps/mao-sshclient.svg", mode = "644" },
 ]
 recommends = { "xdg-utils" = "*", "xdg-desktop-portal" = "*" }
 

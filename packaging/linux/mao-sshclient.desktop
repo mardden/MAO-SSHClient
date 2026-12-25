@@ -1,13 +1,13 @@
 [Desktop Entry]
 Type=Application
-Name=Rusty SSH
+Name=MAO-SSHClient
 GenericName=SSH client
 GenericName[pt_BR]=Cliente SSH
 Comment=SSH connections, files and split terminals
 Comment[pt_BR]=Conexões SSH, arquivos e terminais lado a lado
-Exec=rusty-ssh
-Icon=rusty-ssh
+Exec=mao-sshclient
+Icon=mao-sshclient
 Terminal=false
 Categories=Network;RemoteAccess;
 Keywords=ssh;sftp;terminal;servidor;
-StartupWMClass=rusty-ssh
+StartupWMClass=mao-sshclient

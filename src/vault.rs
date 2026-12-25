@@ -247,7 +247,8 @@ fn read_file(path: &Path) -> Result<VaultFile, VaultError> {
 
 impl Vault {
     pub fn default_path() -> PathBuf {
-        dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("rusty-ssh").join("vault.json")
+        let data = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+        usual_path(&data)
     }
 
     pub fn create(path: &Path, password: &str) -> Result<Self, VaultError> {
@@ -461,6 +462,17 @@ impl Vault {
     }
 }
 
+/// The vault's place inside the system's data folder. Before the program was called MAO-SSHClient
+/// its folder was "rusty-ssh": a vault that is only there keeps being used, so nothing is lost.
+fn usual_path(data: &Path) -> PathBuf {
+    let path = data.join("mao-sshclient").join("vault.json");
+    let old = data.join("rusty-ssh").join("vault.json");
+    if !path.exists() && old.exists() {
+        return old;
+    }
+    path
+}
+
 /// Writes next to the target and then swaps, so a crash never leaves half a vault.
 fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
@@ -515,7 +527,7 @@ mod tests {
 
     fn temp(name: &str) -> PathBuf {
         let id: u64 = rand::random();
-        std::env::temp_dir().join(format!("rusty-ssh-test-{id:x}")).join(name)
+        std::env::temp_dir().join(format!("mao-sshclient-test-{id:x}")).join(name)
     }
 
     #[test]
@@ -656,6 +668,21 @@ mod tests {
         assert!(Vault::open(&path, "Correta-123").is_err());
         assert!(Vault::open(&path, "Outra-Senha-9").is_ok());
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_vault_from_before_the_new_name_keeps_being_used() {
+        let data = temp("dados");
+        let new = data.join("mao-sshclient").join("vault.json");
+        let old = data.join("rusty-ssh").join("vault.json");
+        assert_eq!(usual_path(&data), new, "a new computer gets the new folder");
+        std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+        std::fs::write(&old, "{}").unwrap();
+        assert_eq!(usual_path(&data), old, "only the old one exists");
+        std::fs::create_dir_all(new.parent().unwrap()).unwrap();
+        std::fs::write(&new, "{}").unwrap();
+        assert_eq!(usual_path(&data), new, "the new one wins once it exists");
+        std::fs::remove_dir_all(data.parent().unwrap()).unwrap();
     }
 
     #[test]

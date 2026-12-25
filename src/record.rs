@@ -23,7 +23,13 @@ pub struct Plan {
 /// The folder used until the person chooses another.
 pub fn usual_folder() -> PathBuf {
     let documents = dirs::document_dir().or_else(dirs::home_dir).unwrap_or_else(std::env::temp_dir);
-    documents.join("Rusty SSH").join("logs")
+    let folder = documents.join("MAO-SSHClient").join("logs");
+    // Before the new name the logs went to "Rusty SSH": they keep going there, all in one place.
+    let old = documents.join("Rusty SSH").join("logs");
+    if !folder.exists() && old.is_dir() {
+        return old;
+    }
+    folder
 }
 
 /// The folder that was typed, when this computer can have it: a vault may come from another system.
@@ -296,7 +302,7 @@ mod tests {
 
     #[test]
     fn files_have_the_session_and_the_time() {
-        let folder = std::env::temp_dir().join(format!("rusty-ssh-log-{:x}", rand::random::<u64>()));
+        let folder = std::env::temp_dir().join(format!("mao-sshclient-log-{:x}", rand::random::<u64>()));
         let plan = Plan { folder: folder.join("novos"), name: "Loja: site/1".into() };
         let one = create(&plan, "20261224-130501").unwrap().1;
         let two = create(&plan, "20261224-130501").unwrap().1;

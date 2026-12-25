@@ -10,7 +10,7 @@ import zipfile
 
 z = zipfile.ZipFile(sys.argv[1])
 names = {n.split("Contents/", 1)[1]: n for n in z.namelist()}
-program = z.read(names["MacOS/rusty-ssh"])
+program = z.read(names["MacOS/mao-sshclient"])
 magic, cpu, _, kind, commands, _, _, _ = struct.unpack_from("<8I", program)
 assert (magic, cpu, kind) == (0xFEEDFACF, 0x0100000C, 2), "not a program for Apple processors"
 
@@ -51,7 +51,7 @@ for slot, data in ((1, z.read(names["Info.plist"])), (2, blobs[2]), (3, resource
 listed = plistlib.loads(resources)["files2"]
 for path, entry in listed.items():
     assert hashlib.sha256(z.read(names[path])).digest() == entry["hash2"], path
-assert "Resources/rusty-ssh.icns" in listed
-mode = z.getinfo(names["MacOS/rusty-ssh"]).external_attr >> 16
+assert "Resources/mao-sshclient.icns" in listed
+mode = z.getinfo(names["MacOS/mao-sshclient"]).external_attr >> 16
 assert mode & 0o111, "marked as a program"
 print(f"signature right: {code} blocks, {special} parts, {len(listed)} resource(s), {directory[name:].split(bytes(1))[0].decode()}")

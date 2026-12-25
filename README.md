@@ -1,4 +1,4 @@
-# Rusty SSH
+# MAO-SSHClient
 
 Cliente SSH com navegador de arquivos (SFTP), tela dividida, MultiExec e um cofre criptografado para as conexões.
 
@@ -18,15 +18,15 @@ Os pacotes do Linux são feitos no Linux e servem para computadores de 64 bits (
 `packaging/linux/build-program.sh` lista.
 
 - **Ubuntu e Debian** (Ubuntu 20.04, Debian 10 e mais novos): `sh packaging/linux/build-deb.sh`.
-  Para instalar: `sudo apt install ./rusty-ssh_0.42.0_amd64.deb`. Para remover: `sudo apt remove rusty-ssh`.
+  Para instalar: `sudo apt install ./mao-sshclient_0.42.0_amd64.deb`. Para remover: `sudo apt remove mao-sshclient`.
 - **Red Hat, Rocky, Alma e Fedora** (versão 8 e mais novas): `sh packaging/linux/build-rpm.sh`.
-  Para instalar: `sudo dnf install ./rusty-ssh-0.42.0-1.x86_64.rpm`. Para remover: `sudo dnf remove rusty-ssh`.
+  Para instalar: `sudo dnf install ./mao-sshclient-0.42.0-1.x86_64.rpm`. Para remover: `sudo dnf remove mao-sshclient`.
 
 Para Macs com processador Apple (M1 em diante, macOS 11 ou mais novo), `sh packaging/macos/build-app.sh` cria o
-aplicativo em `dist/`, tanto em um Mac como no Linux. Para instalar: abra o `.zip` no Mac e arraste **Rusty SSH** para
+aplicativo em `dist/`, tanto em um Mac como no Linux. Para instalar: abra o `.zip` no Mac e arraste **MAO-SSHClient** para
 Aplicativos. Ele não tem a assinatura paga da Apple, então o macOS o bloqueia na primeira vez: tente abri-lo, vá em
 **Ajustes do Sistema → Privacidade e Segurança** e escolha **Abrir Mesmo Assim**. Se ainda assim não abrir, rode no
-Terminal `xattr -dr com.apple.quarantine "/Applications/Rusty SSH.app"`. Depois permita o acesso à rede local, sem o qual
+Terminal `xattr -dr com.apple.quarantine "/Applications/MAO-SSHClient.app"`. Depois permita o acesso à rede local, sem o qual
 ele não alcança servidores da própria rede.
 
 No GitHub, a receita `.github/workflows/build.yml` roda a cada envio (push): testa nos três sistemas e gera os quatro

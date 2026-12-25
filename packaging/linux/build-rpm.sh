@@ -10,7 +10,7 @@ out=${1:-dist}
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 sh packaging/linux/build-program.sh > /dev/null
 mkdir -p "$out"
-file="$out/rusty-ssh-${version}-1.x86_64.rpm"
+file="$out/mao-sshclient-${version}-1.x86_64.rpm"
 # xz: the compression that older Red Hat systems read too.
 cargo generate-rpm --target x86_64-unknown-linux-gnu --payload-compress xz -o "$file"
 echo "$file"

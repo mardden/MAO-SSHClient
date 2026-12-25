@@ -88,9 +88,9 @@ impl Default for Config {
             mount: String::new(),
             user: String::new(),
             oidc_role: String::new(),
-            servers: "secret/rusty-ssh".into(),
+            servers: "secret/mao-sshclient".into(),
             ssh_mount: "ssh-client-signer".into(),
-            ssh_role: "rusty-ssh".into(),
+            ssh_role: "mao-sshclient".into(),
             ca: String::new(),
         }
     }
@@ -426,8 +426,8 @@ pub async fn sign_in_with_browser(config: Config, open: impl FnOnce(&str) -> Res
             tokio::time::timeout(Duration::from_secs(5), read).await.ok();
             let answer = callback(&String::from_utf8_lossy(&request));
             let (status, text) = match &answer {
-                Some(Ok(_)) => ("200 OK", "Pronto. Pode fechar esta página e voltar ao Rusty SSH."),
-                Some(Err(_)) => ("400 Bad Request", "A entrada foi recusada. Volte ao Rusty SSH."),
+                Some(Ok(_)) => ("200 OK", "Pronto. Pode fechar esta página e voltar ao MAO-SSHClient."),
+                Some(Err(_)) => ("400 Bad Request", "A entrada foi recusada. Volte ao MAO-SSHClient."),
                 None => ("404 Not Found", ""),
             };
             let page = format!(
@@ -597,7 +597,7 @@ impl Session {
         Ok(signed.to_owned())
     }
 
-    /// Splits "secret/rusty-ssh" where the secrets engine ends, and tells if it keeps versions.
+    /// Splits "secret/mao-sshclient" where the secrets engine ends, and tells if it keeps versions.
     fn engine(&self, path: &str) -> Result<(String, String, bool)> {
         let answer = self.call(&format!("sys/internal/ui/mounts/{}", encode(path)), None)?;
         if answer.status == 200 {

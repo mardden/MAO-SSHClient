@@ -7,7 +7,7 @@
 set -e
 target=x86_64-unknown-linux-gnu
 cargo zigbuild --release --locked --target $target.2.28 >&2
-bin=${CARGO_TARGET_DIR:-target}/$target/release/rusty-ssh
+bin=${CARGO_TARGET_DIR:-target}/$target/release/mao-sshclient
 newest=$(objdump -T "$bin" | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -Vu | tail -1 | cut -d_ -f2)
 if [ "$(printf '%s\n2.28\n' "$newest" | sort -V | tail -1)" != 2.28 ]; then
   echo "the program asks for glibc $newest, newer than 2.28" >&2

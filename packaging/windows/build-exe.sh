@@ -17,5 +17,5 @@ case "$(uname)" in
     ;;
 esac
 mkdir -p dist
-cp "${CARGO_TARGET_DIR:-target}/$T/release/rusty-ssh.exe" "dist/rusty-ssh_${V}_windows-x64.exe"
-echo "dist/rusty-ssh_${V}_windows-x64.exe"
+cp "${CARGO_TARGET_DIR:-target}/$T/release/mao-sshclient.exe" "dist/MAO-SSHClient_${V}_windows-x64.exe"
+echo "dist/MAO-SSHClient_${V}_windows-x64.exe"

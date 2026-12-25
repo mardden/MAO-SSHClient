@@ -1030,7 +1030,7 @@ impl App {
             });
             ui.horizontal(|ui| {
                 if ui.button(format!("{}  Exportar o cofre…", icon::EXPORT)).clicked() {
-                    let name = format!("rusty-ssh-cofre-{}.json", chrono::Local::now().format("%Y%m%d"));
+                    let name = format!("mao-sshclient-cofre-{}.json", chrono::Local::now().format("%Y%m%d"));
                     let file = rfd::AsyncFileDialog::new()
                         .set_title("Exportar o cofre")
                         .add_filter("Cofre", &["json"])

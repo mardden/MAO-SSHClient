@@ -1,6 +1,6 @@
 # Acesso temporário assinado pelo Vault: guia do administrador
 
-O Rusty SSH pode mostrar os servidores que estão no HashiCorp Vault da empresa e entrar neles sem que a pessoa
+O MAO-SSHClient pode mostrar os servidores que estão no HashiCorp Vault da empresa e entrar neles sem que a pessoa
 tenha nenhuma chave:
 
 1. A pessoa entra com a conta dela no Vault.
@@ -14,6 +14,11 @@ Só o endereço do Vault, o usuário e os caminhos abaixo ficam no cofre local.
 Os nomes a seguir são os que o programa já traz preenchidos. Se usar outros, a pessoa os informa em
 **Vault → Configuração**.
 
+> **Vault preparado quando o programa se chamava Rusty SSH:** os nomes eram `secret/rusty-ssh` (servidores) e
+> `rusty-ssh` (função de assinatura). Quem já tinha configurado o Vault no programa continua com esses nomes. Uma pessoa
+> nova recebe os nomes novos: ou o administrador cria também `secret/mao-sshclient` e a função `mao-sshclient`, ou a
+> pessoa digita os nomes antigos em **Vault → Configuração**.
+
 ## 1. Ligar a assinatura SSH no Vault
 
     vault secrets enable -path=ssh-client-signer ssh
@@ -21,7 +26,7 @@ Os nomes a seguir são os que o programa já traz preenchidos. Se usar outros, a
 
 Crie a função que assina. Em `allowed_users` ponha **só** os usuários dos servidores que podem ser usados:
 
-    vault write ssh-client-signer/roles/rusty-ssh - <<'EOF'
+    vault write ssh-client-signer/roles/mao-sshclient - <<'EOF'
     {
       "key_type": "ca",
       "allow_user_certificates": true,
@@ -57,7 +62,7 @@ Mantenha outra forma de entrar até confirmar que esta funciona.
 
 Um segredo para cada servidor, em um cofre do tipo KV (versão 1 ou 2). Pastas viram pastas na lista:
 
-    vault kv put secret/rusty-ssh/Loja/estoque host=10.0.0.5 user=deploy
+    vault kv put secret/mao-sshclient/Loja/estoque host=10.0.0.5 user=deploy
 
 | Campo        | Para que serve                                                         |
 |--------------|------------------------------------------------------------------------|
@@ -74,20 +79,20 @@ Não guarde senhas nem chaves nesses segredos: quem vê a lista pode lê-los.
 
 ## 4. Dar acesso às pessoas
 
-    vault policy write rusty-ssh - <<'EOF'
-    path "secret/metadata/rusty-ssh"        { capabilities = ["list"] }
-    path "secret/metadata/rusty-ssh/*"      { capabilities = ["list"] }
-    path "secret/data/rusty-ssh/*"          { capabilities = ["read"] }
-    path "ssh-client-signer/sign/rusty-ssh" { capabilities = ["update"] }
+    vault policy write mao-sshclient - <<'EOF'
+    path "secret/metadata/mao-sshclient"        { capabilities = ["list"] }
+    path "secret/metadata/mao-sshclient/*"      { capabilities = ["list"] }
+    path "secret/data/mao-sshclient/*"          { capabilities = ["read"] }
+    path "ssh-client-signer/sign/mao-sshclient" { capabilities = ["update"] }
     EOF
 
-No KV versão 1 não há `metadata` nem `data`: use `secret/rusty-ssh` e `secret/rusty-ssh/*` com `list` e `read`.
+No KV versão 1 não há `metadata` nem `data`: use `secret/mao-sshclient` e `secret/mao-sshclient/*` com `list` e `read`.
 Mantenha também a política `default`, que permite conferir, renovar e encerrar o próprio token.
 
 Depois ligue a política às contas, no jeito de entrar que a empresa usa:
 
-- **Usuário e senha:** `vault write auth/userpass/users/ana password=… token_policies=rusty-ssh`
-- **Conta da rede (LDAP / Active Directory):** `vault write auth/ldap/groups/infra policies=rusty-ssh`
+- **Usuário e senha:** `vault write auth/userpass/users/ana password=… token_policies=mao-sshclient`
+- **Conta da rede (LDAP / Active Directory):** `vault write auth/ldap/groups/infra policies=mao-sshclient`
 - **Navegador (OIDC):** a função precisa aceitar o endereço de retorno `http://localhost:8250/oidc/callback`
   em `allowed_redirect_uris`, também cadastrado no provedor de login.
 - **Token:** qualquer token com a política.

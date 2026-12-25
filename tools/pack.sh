@@ -7,9 +7,9 @@
 # and build-rpm.sh). The Mac package also needs what packaging/macos/build-app.sh lists; without it, that part
 # is skipped. The build happens on a fresh copy in a temporary folder,
 # so it is quick from a Windows folder too and shows at once when a file is missing.
-#   PACK_WORK=<folder>   keeps the compiled parts there for the next time (default: /var/tmp/rusty-ssh-pack)
+#   PACK_WORK=<folder>   keeps the compiled parts there for the next time (default: /var/tmp/mao-sshclient-pack)
 A=$(cd "$(dirname "$0")/.." && pwd)
-W=${PACK_WORK:-/var/tmp/rusty-ssh-pack}
+W=${PACK_WORK:-/var/tmp/mao-sshclient-pack}
 command -v cargo > /dev/null || { echo "cargo was not found: install Rust from https://rustup.rs"; exit 1; }
 mkdir -p "$W" "$A/dist"
 copy=$(mktemp -d "$W/copy-XXXXXX")

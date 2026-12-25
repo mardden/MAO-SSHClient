@@ -5,7 +5,7 @@
 # It never uses this computer's own Vault settings, tokens or SSH server.
 set -e
 ssh_root=$(realpath "$1"); shift
-work=$(mktemp -d /tmp/rusty-vault-XXXXXX)
+work=$(mktemp -d /tmp/mao-vault-XXXXXX)
 real_home=$HOME
 me=$(id -un)
 for v in $(env | grep -o '^VAULT_[A-Z_]*' || true); do unset "$v"; done
@@ -26,22 +26,22 @@ v write -field=public_key ssh-client-signer/config/ca generate_signing_key=true 
 role() {
   printf '{"key_type":"ca","allow_user_certificates":true,"allowed_users":"%s","allowed_extensions":"permit-pty","default_extensions":{"permit-pty":""},"ttl":"5m","max_ttl":"10m"}' "$me"
 }
-role | v write ssh-client-signer/roles/rusty-ssh -
+role | v write ssh-client-signer/roles/mao-sshclient -
 role | v write ssh-client-signer/roles/curta -
-v policy write rusty-ssh - <<'EOF'
-path "secret/metadata/rusty-ssh" { capabilities = ["list"] }
-path "secret/metadata/rusty-ssh/*" { capabilities = ["list"] }
-path "secret/data/rusty-ssh/*" { capabilities = ["read"] }
-path "secret/data/rusty-ssh/proibido" { capabilities = ["deny"] }
-path "ssh-client-signer/sign/rusty-ssh" { capabilities = ["update"] }
+v policy write mao-sshclient - <<'EOF'
+path "secret/metadata/mao-sshclient" { capabilities = ["list"] }
+path "secret/metadata/mao-sshclient/*" { capabilities = ["list"] }
+path "secret/data/mao-sshclient/*" { capabilities = ["read"] }
+path "secret/data/mao-sshclient/proibido" { capabilities = ["deny"] }
+path "ssh-client-signer/sign/mao-sshclient" { capabilities = ["update"] }
 path "antigo/servidores/*" { capabilities = ["read", "list"] }
 path "antigo/servidores" { capabilities = ["list"] }
 EOF
 v auth enable userpass
-v write auth/userpass/users/ana password=senha-da-ana token_policies=rusty-ssh token_ttl=1h
-v kv put secret/rusty-ssh/web host=127.0.0.1 port=2299 user="$me"
-v kv put secret/rusty-ssh/Produção/banco host=10.0.0.9 user=raiz
-v kv put secret/rusty-ssh/proibido host=10.0.0.10
+v write auth/userpass/users/ana password=senha-da-ana token_policies=mao-sshclient token_ttl=1h
+v kv put secret/mao-sshclient/web host=127.0.0.1 port=2299 user="$me"
+v kv put secret/mao-sshclient/Produção/banco host=10.0.0.9 user=raiz
+v kv put secret/mao-sshclient/proibido host=10.0.0.10
 v secrets enable -path=antigo -version=1 kv
 v kv put antigo/servidores/web host=127.0.0.1 port=2299 user="$me"
 

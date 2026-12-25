@@ -186,7 +186,7 @@ fn answer(state: &mut State, authority: &PrivateKey, head: &str, body: &Value) -
             },
             None => error(403, "permission denied"),
         },
-        ("POST", "ssh-client-signer/sign/rusty-ssh") => {
+        ("POST", "ssh-client-signer/sign/mao-sshclient") => {
             state.signed.push(body.clone());
             let user = body["valid_principals"].as_str().unwrap();
             if !state.users.iter().any(|u| u == user) {

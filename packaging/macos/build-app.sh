@@ -21,8 +21,8 @@ else
   cargo zigbuild --release --locked --target $target
 fi
 
-app="$build/mac/Rusty SSH.app"
-python3 packaging/macos/bundle.py app "$build/$target/release/rusty-ssh" "$version" "$app"
+app="$build/mac/MAO-SSHClient.app"
+python3 packaging/macos/bundle.py app "$build/$target/release/mao-sshclient" "$version" "$app"
 # A signature without an owner: the least a Mac with an Apple processor asks for.
 if [ "$(uname)" = Darwin ]; then
   codesign --force --sign - "$app"
@@ -30,5 +30,5 @@ else
   rcodesign sign "$app"
 fi
 mkdir -p "$out"
-python3 packaging/macos/bundle.py zip "$app" "$out/rusty-ssh_${version}_mac-arm64.zip"
-echo "$out/rusty-ssh_${version}_mac-arm64.zip"
+python3 packaging/macos/bundle.py zip "$app" "$out/MAO-SSHClient_${version}_mac-arm64.zip"
+echo "$out/MAO-SSHClient_${version}_mac-arm64.zip"

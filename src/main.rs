@@ -4,13 +4,13 @@
 use std::path::PathBuf;
 
 use eframe::egui;
-use rusty_ssh::app::App;
-use rusty_ssh::vault::Vault;
+use mao_sshclient::app::App;
+use mao_sshclient::vault::Vault;
 
 #[cfg(feature = "devtools")]
 mod demo;
 
-const USAGE: &str = "Uso: rusty-ssh [--vault <arquivo do cofre>] [--screenshot <imagem.png>]";
+const USAGE: &str = "Uso: mao-sshclient [--vault <arquivo do cofre>] [--screenshot <imagem.png>]";
 
 #[derive(Default)]
 struct Options {
@@ -40,8 +40,8 @@ fn main() {
         std::process::exit(2);
     });
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Rusty SSH")
-        .with_app_id("rusty-ssh")
+        .with_title("MAO-SSHClient")
+        .with_app_id("mao-sshclient")
         .with_inner_size([1123.0, 768.0]) // the original's window
         .with_min_inner_size([640.0, 420.0]);
     #[cfg(target_os = "macos")]
@@ -73,7 +73,7 @@ fn main() {
 
     let vault = options.vault.unwrap_or_else(Vault::default_path);
     let result = eframe::run_native(
-        "rusty-ssh",
+        "mao-sshclient",
         native,
         Box::new(move |cc| {
             #[allow(unused_mut)]
