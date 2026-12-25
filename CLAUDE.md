@@ -70,6 +70,9 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
   usam `mao-sshclient`.
 - O token e as chaves do HashiCorp Vault ficam só na memória; nunca vão para o disco.
 - Servidor desconhecido só é usado depois de um "sim"; identidade trocada gera um aviso forte.
+- A troca de chaves tenta primeiro os métodos pós-quânticos (`KEX_ORDER` em `src/ssh.rs`: ML-KEM, depois sntrup761) e
+  só então os clássicos, para nenhum servidor ficar de fora. Não tire nem rebaixe os pós-quânticos. Para conferir com
+  um OpenSSH de verdade, veja o teste `post_quantum_with_a_real_openssh` em `tests/connection.rs`.
 - Se o acesso assinado falhar, não tente a senha por conta própria.
 - Downloads chegam com nome temporário; um interrompido nunca parece completo.
 - Fim de sessão: Enter ou Espaço fecha, R reconecta, S salva a saída.

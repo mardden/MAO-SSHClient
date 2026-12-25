@@ -24,6 +24,8 @@ pub struct Login {
     pub authority: Option<russh::keys::PublicKey>,
     /// Keyboard-interactive: question and the right answer.
     pub question: Option<(String, String)>,
+    /// Key exchange methods this server offers; None: the library's own list.
+    pub kex: Option<Vec<russh::kex::Name>>,
 }
 
 #[derive(Default)]
@@ -50,6 +52,9 @@ pub async fn start(root: PathBuf, login: Login, name: &str) -> TestServer {
     let key = host_key.public_key().to_openssh().unwrap();
     let mut config = server::Config::default();
     config.keys = vec![host_key];
+    if let Some(kex) = &login.kex {
+        config.preferred.kex = kex.clone().into();
+    }
     config.auth_rejection_time = Duration::from_millis(20);
     config.auth_rejection_time_initial = Some(Duration::ZERO);
     let config = Arc::new(config);

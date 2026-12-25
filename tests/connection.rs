@@ -146,6 +146,62 @@ impl Client {
     }
 }
 
+/// Connects to a server offering only `kex` (plus the protocol's markers) and returns what was agreed.
+async fn agreed_kex(kex: Option<&[russh::kex::Name]>) -> String {
+    use russh::kex::{EXTENSION_OPENSSH_STRICT_KEX_AS_SERVER, EXTENSION_SUPPORT_AS_SERVER};
+    let temp = Temp::new();
+    let kex = kex.map(|k| [k, &[EXTENSION_SUPPORT_AS_SERVER, EXTENSION_OPENSSH_STRICT_KEX_AS_SERVER]].concat());
+    let server = start(temp.remote(), Login { kex, ..password_login() }, "web").await;
+    let mut c = connect(target(&server, with_password("certa")));
+    let agreed = c.until(|e| if let Event::Kex(k) = e { Some(k) } else { None }).await;
+    c.connected().await;
+    agreed
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn post_quantum_key_exchange_comes_first_and_classic_still_works() {
+    use russh::kex::*;
+    // A server like OpenSSH 10, offering everything: ML-KEM wins.
+    let everything = [MLKEM768X25519_SHA256, SNTRUP761X25519_SHA512, CURVE25519, ECDH_SHA2_NISTP256];
+    assert_eq!(agreed_kex(Some(&everything)).await, "mlkem768x25519-sha256");
+    // Even when the server lists the classic one first, the client's order decides.
+    assert_eq!(agreed_kex(Some(&[CURVE25519, MLKEM768X25519_SHA256])).await, "mlkem768x25519-sha256");
+    // Like OpenSSH 9.0 to 9.8: sntrup761, still post-quantum.
+    let agreed = agreed_kex(Some(&[CURVE25519, SNTRUP761X25519_SHA512_OPENSSH])).await;
+    assert_eq!(agreed, "sntrup761x25519-sha512@openssh.com");
+    assert!(ssh::post_quantum(&agreed));
+    // An older server without either: a classic method, and the connection goes on.
+    let agreed = agreed_kex(Some(&[CURVE25519])).await;
+    assert_eq!(agreed, "curve25519-sha256");
+    assert!(!ssh::post_quantum(&agreed));
+    assert_eq!(agreed_kex(Some(&[DH_G14_SHA256])).await, "diffie-hellman-group14-sha256");
+}
+
+/// Against a real OpenSSH on this computer: MAO_REAL_SSH=port:password, user "ana", and the key
+/// exchange it should agree in MAO_REAL_KEX. Any host key is taken.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a local OpenSSH server, see the comment"]
+async fn post_quantum_with_a_real_openssh() {
+    let wanted = std::env::var("MAO_REAL_KEX").unwrap();
+    let real = std::env::var("MAO_REAL_SSH").unwrap();
+    let (port, password) = real.split_once(':').unwrap();
+    let bookmark = Bookmark { host: "127.0.0.1".into(), port: port.parse().unwrap(), user: "ana".into(), ..with_password(password) };
+    let target = Target { bookmark, jump: None, known: vec![], keepalive: false, company: None, record: None };
+    let mut c = connect(target);
+    let agreed = c
+        .until(|e| match e {
+            Event::Host(q) => {
+                q.answer.send(HostAnswer::Once).ok();
+                None
+            }
+            Event::Kex(k) => Some(k),
+            _ => None,
+        })
+        .await;
+    c.connected().await;
+    assert_eq!(agreed, wanted);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn shell_typing_resizing_and_leaving() {
     let temp = Temp::new();

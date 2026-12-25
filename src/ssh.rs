@@ -6,7 +6,8 @@ use std::time::Duration;
 use anyhow::{anyhow, bail, Context as _, Result};
 use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
 use russh::keys::{decode_secret_key, HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
-use russh::{ChannelMsg, MethodKind, MethodSet, Pty};
+use russh::Names;
+use russh::{kex, ChannelMsg, MethodKind, MethodSet, Pty};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::company;
@@ -62,6 +63,8 @@ pub enum Event {
     Secret(SecretQuestion),
     /// Signed in with a password the person typed: offer to keep it in the vault.
     TypedPassword(String),
+    /// The key exchange agreed with the server (again on every rekey).
+    Kex(String),
     Connected,
     /// The terminal has something new to draw.
     Output,
@@ -97,6 +100,11 @@ struct Client {
 
 impl client::Handler for Client {
     type Error = anyhow::Error;
+
+    async fn kex_done(&mut self, _secret: Option<&[u8]>, names: &Names, _session: &mut client::Session) -> Result<()> {
+        (self.emit)(Event::Kex(names.kex.as_ref().to_owned()));
+        Ok(())
+    }
 
     async fn check_server_key(&mut self, presented: &PublicKeyOrCertificate) -> Result<bool> {
         let key = presented.public_key();
@@ -137,10 +145,36 @@ async fn ask(emit: &Emit, title: &str, text: &str, fields: Vec<(String, bool)>) 
 
 type Session = Handle<Client>;
 
+/// Key exchange methods, most preferred first: the post-quantum ones before any other, as in
+/// OpenSSH. ML-KEM is what OpenSSH 10 offers; sntrup761 what OpenSSH 9.0 to 9.8 offer. A server
+/// with neither gets a classic method, so every server still works.
+pub const KEX_ORDER: &[kex::Name] = &[
+    kex::MLKEM768X25519_SHA256,
+    kex::SNTRUP761X25519_SHA512,
+    kex::SNTRUP761X25519_SHA512_OPENSSH,
+    kex::CURVE25519,
+    kex::CURVE25519_PRE_RFC_8731,
+    kex::ECDH_SHA2_NISTP256,
+    kex::ECDH_SHA2_NISTP384,
+    kex::ECDH_SHA2_NISTP521,
+    kex::DH_GEX_SHA256,
+    kex::DH_G16_SHA512,
+    kex::DH_G18_SHA512,
+    kex::DH_G14_SHA256,
+    kex::EXTENSION_SUPPORT_AS_CLIENT,
+    kex::EXTENSION_OPENSSH_STRICT_KEX_AS_CLIENT,
+];
+
+/// Whether a key exchange holds up against a future quantum computer.
+pub fn post_quantum(kex: &str) -> bool {
+    kex.starts_with("mlkem") || kex.starts_with("sntrup")
+}
+
 /// Connects and signs in. The jump host's own session is returned too: it must stay alive.
 async fn connect(target: &Target, emit: &Emit) -> Result<Vec<Session>> {
     let b = &target.bookmark;
     let mut config = client::Config::default();
+    config.preferred.kex = KEX_ORDER.into();
     config.keepalive_interval = target.keepalive.then_some(KEEPALIVE);
     config.nodelay = true;
     let config = Arc::new(config);

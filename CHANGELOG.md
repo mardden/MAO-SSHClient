@@ -21,6 +21,9 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
   release de cada versão nova enviada para `main`.
 - O programa do Windows também pode ser gerado no Linux.
 - README e guia do administrador do Vault (`VAULT.md`) em português e inglês, e este CHANGELOG.
+- Troca de chaves pós-quântica por padrão: cada conexão tenta primeiro ML-KEM (OpenSSH 10) e sntrup761
+  (OpenSSH 9.0 a 9.8), e só usa um método clássico quando o servidor não oferece nenhum dos dois. A barra de status
+  mostra qual foi usado.
 - Licença MIT. As licenças das bibliotecas usadas aparecem em **Ajuda → Licenças** e vão dentro de cada pacote
   (`THIRD-PARTY-LICENSES.txt`).
 
@@ -50,6 +53,9 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
   publishes the release of each new version pushed to `main`.
 - The Windows program can also be built on Linux.
 - README and the Vault administrator's guide (`VAULT.md`) in Portuguese and English, and this CHANGELOG.
+- Post-quantum key exchange by default: every connection first tries ML-KEM (OpenSSH 10) and sntrup761
+  (OpenSSH 9.0 to 9.8), and uses a classic method only when the server offers neither. The status bar shows which
+  one was used.
 - MIT license. The licenses of the libraries used are shown in **Help → Licenses** and ship inside every package
   (`THIRD-PARTY-LICENSES.txt`).
 

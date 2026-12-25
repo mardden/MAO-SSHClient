@@ -52,6 +52,11 @@ inteiro.
 **Ajustes → Saída das sessões** salva o que cada sessão mostra em `nomedasessao-AAAAMMDD-HHMMSS.log`, na pasta
 escolhida. Vai só o texto, sem cores nem programas de tela cheia (editores, monitores), e sem criptografia.
 
+Cada conexão tenta primeiro uma troca de chaves **pós-quântica**, que protege o que passa por ela contra quem guardar o
+tráfego hoje para decifrá-lo com um computador quântico no futuro: ML-KEM (servidores com OpenSSH 10) ou sntrup761
+(OpenSSH 9.0 a 9.8). Um servidor sem nenhuma das duas recebe um método clássico, e a conexão funciona do mesmo jeito.
+A barra de baixo diz qual foi usada.
+
 O programa se chamava **Rusty SSH** até a versão 0.3. Um cofre criado com o nome antigo continua sendo aberto
 normalmente.
 
@@ -137,6 +142,11 @@ its sessions join the current vault. On a computer with no vault, the first scre
 
 **Settings → Session output** saves what each session shows to `sessionname-YYYYMMDD-HHMMSS.log`, in the chosen folder.
 Only the text goes there, without colors or full-screen programs (editors, monitors), and without encryption.
+
+Every connection first tries a **post-quantum** key exchange, which protects what goes through it from anyone who
+records the traffic today to decrypt it with a quantum computer later: ML-KEM (servers with OpenSSH 10) or sntrup761
+(OpenSSH 9.0 to 9.8). A server with neither gets a classic method, and the connection works just the same. The bar at
+the bottom says which one was used.
 
 The program was called **Rusty SSH** up to version 0.3. A vault created under the old name still opens normally.
 

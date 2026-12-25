@@ -130,6 +130,8 @@ pub struct Tab {
     pub multi: bool,
     /// The person already saw this tab's latest state.
     pub seen: bool,
+    /// The key exchange agreed with the server, once known.
+    pub kex: Option<String>,
 }
 
 impl Tab {
@@ -152,6 +154,7 @@ impl Tab {
             files: Files::default(),
             multi: true,
             seen: true,
+            kex: None,
         };
         tab.connect(target, runtime, inbox, ctx);
         tab
@@ -167,6 +170,7 @@ impl Tab {
     ) {
         let (commands, receiver) = mpsc::unbounded_channel();
         self.attempt += 1;
+        self.kex = None;
         self.commands = commands.clone();
         self.bookmark = target.bookmark.clone();
         self.state = State::Connecting(trf!("Conectando a {}…", "Connecting to {}…", target.bookmark.host));

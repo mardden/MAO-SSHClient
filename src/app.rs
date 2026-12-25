@@ -738,6 +738,7 @@ impl App {
                     self.ask(Dialog::SavePassword(id, password, name));
                 }
             }
+            Event::Kex(kex) => tab.kex = Some(kex),
             Event::Connected => {
                 tab.state = State::Connected;
                 if follow {
@@ -1322,7 +1323,20 @@ impl App {
                 None => (icon::CIRCLE, weak(ui), tr!("Nenhuma conexão aberta", "No open connection").to_owned()),
                 Some(t) => match &t.state {
                     State::Connecting(s) => (icon::CIRCLE_NOTCH, YELLOW, s.clone()),
-                    State::Connected => (icon::CHECK_CIRCLE, GREEN, trf!("Conectado a {}", "Connected to {}", t.bookmark.address())),
+                    State::Connected => {
+                        let address = t.bookmark.address();
+                        let text = match t.kex.as_deref() {
+                            Some(kex) if crate::ssh::post_quantum(kex) => {
+                                trf!("Conectado a {address} · pós-quântico ({kex})", "Connected to {address} · post-quantum ({kex})")
+                            }
+                            Some(kex) => trf!(
+                                "Conectado a {address} · sem pós-quântico: o servidor não oferece ({kex})",
+                                "Connected to {address} · not post-quantum: the server doesn't offer it ({kex})"
+                            ),
+                            None => trf!("Conectado a {address}", "Connected to {address}"),
+                        };
+                        (icon::CHECK_CIRCLE, GREEN, text)
+                    }
                     State::Ended(Some(why)) => (icon::WARNING, RED, why.clone()),
                     State::Ended(None) => (icon::PLUGS, RED, tr!("Conexão encerrada", "Connection closed").to_owned()),
                 },
