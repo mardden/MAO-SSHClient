@@ -8,7 +8,7 @@ Every change that matters to people using the program, newest first. Each versio
 English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.42.0] — ainda não publicada / not released yet
+## [0.42.0] — 2026-12-25
 
 ### Português
 

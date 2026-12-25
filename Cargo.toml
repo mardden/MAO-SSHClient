@@ -3,6 +3,8 @@ name = "mao-sshclient"
 version = "0.42.0"
 edition = "2021"
 description = "SSH client with file browser, split view, multi-exec and an encrypted vault"
+license = "MIT"
+repository = "https://github.com/mardden/MAO-SSHClient"
 default-run = "mao-sshclient"
 
 [lib]
@@ -21,7 +23,7 @@ devtools = []
 # the program runs, so they are listed by hand, by the names every one of these systems knows them by.
 [package.metadata.generate-rpm]
 release = "1"
-license = "Proprietary"
+license = "MIT"
 summary = "SSH client with files, split view and an encrypted vault"
 assets = [
     { source = "target/release/mao-sshclient", dest = "/usr/bin/mao-sshclient", mode = "755" },

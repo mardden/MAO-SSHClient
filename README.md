@@ -1,6 +1,6 @@
 # MAO-SSHClient
 
-[Português (Brasil)](#português-brasil) · [English (US)](#english-us) · [CHANGELOG](CHANGELOG.md)
+[Português (Brasil)](#português-brasil) · [English (US)](#english-us) · [CHANGELOG](CHANGELOG.md) · [Licença / License: MIT](LICENSE)
 
 ---
 
@@ -11,7 +11,7 @@ Funciona no Windows, no Linux e no Mac, em português do Brasil e em inglês dos
 
 ### Instalar
 
-Os pacotes prontos de cada versão ficam na página de releases do projeto no GitHub.
+Os pacotes prontos de cada versão ficam na [página de releases](https://github.com/mardden/MAO-SSHClient/releases) do projeto no GitHub.
 
 | Sistema | Arquivo | Como instalar |
 |---|---|---|
@@ -99,7 +99,7 @@ Runs on Windows, Linux and Mac, in Brazilian Portuguese and US English.
 
 ### Install
 
-Ready-made packages for each version are on the project's GitHub releases page.
+Ready-made packages for each version are on the project's [GitHub releases page](https://github.com/mardden/MAO-SSHClient/releases).
 
 | System | File | How to install |
 |---|---|---|
