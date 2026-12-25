@@ -38,6 +38,7 @@ pub enum Method {
 }
 
 impl Method {
+    /// Always in Portuguese; the screen should use `all()`, which follows the language.
     pub const ALL: [(Self, &'static str); 4] = [
         (Self::Userpass, "Usuário e senha do Vault"),
         (Self::Ldap, "Conta da rede (LDAP)"),
@@ -45,8 +46,18 @@ impl Method {
         (Self::Token, "Token"),
     ];
 
+    /// Every method with its label in the language in use.
+    pub fn all() -> [(Self, &'static str); 4] {
+        [Self::Userpass, Self::Ldap, Self::Oidc, Self::Token].map(|m| (m, m.label()))
+    }
+
     pub fn label(self) -> &'static str {
-        Self::ALL.iter().find(|m| m.0 == self).map_or("", |m| m.1)
+        match self {
+            Self::Userpass => tr!("Usuário e senha do Vault", "Vault username and password"),
+            Self::Ldap => tr!("Conta da rede (LDAP)", "Network account (LDAP)"),
+            Self::Oidc => tr!("Navegador (login único)", "Browser (single sign-on)"),
+            Self::Token => "Token",
+        }
     }
 
     /// Where each kind of sign-in usually is.
@@ -126,7 +137,7 @@ impl Config {
             }
         }
         if matches!(c.method, Method::Userpass | Method::Ldap) && c.user.is_empty() {
-            return Err("Preencha o seu usuário.".into());
+            return Err(tr!("Preencha o seu usuário.", "Fill in your username.").into());
         }
         Ok(c)
     }
@@ -136,7 +147,7 @@ impl Config {
 fn tidy_address(text: &str) -> Result<String, String> {
     let text = text.trim();
     if text.is_empty() {
-        return Err("Preencha o endereço do Vault.".into());
+        return Err(tr!("Preencha o endereço do Vault.", "Fill in the Vault address.").into());
     }
     let (scheme, rest) = text.split_once("://").unwrap_or(("https", text));
     let scheme = scheme.to_lowercase();
@@ -144,7 +155,11 @@ fn tidy_address(text: &str) -> Result<String, String> {
     let path = path.split(['?', '#']).next().unwrap_or("").trim_end_matches('/');
     let strange = |c: char| c.is_whitespace() || c.is_control() || "@?#\\".contains(c);
     if !["http", "https"].contains(&scheme.as_str()) || host.is_empty() || host.contains(strange) || path.contains(strange) {
-        return Err("O endereço do Vault é algo como https://vault.empresa:8200".into());
+        return Err(tr!(
+            "O endereço do Vault é algo como https://vault.empresa:8200",
+            "The Vault address looks like https://vault.company:8200"
+        )
+        .into());
     }
     let screen = path == "ui" || path.starts_with("ui/");
     let path = if path.is_empty() || screen { String::new() } else { format!("/{path}") };
@@ -157,7 +172,10 @@ struct Expired;
 
 impl std::fmt::Display for Expired {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("a sua entrada no Vault da empresa venceu; entre de novo")
+        f.write_str(tr!(
+            "a sua entrada no Vault da empresa venceu; entre de novo",
+            "your sign-in to the company's Vault has expired; sign in again"
+        ))
     }
 }
 
@@ -205,9 +223,9 @@ impl Answer {
         let why = self.why();
         match self.status {
             200..=299 => Ok(self.body),
-            503 => bail!("o Vault da empresa está lacrado ou em manutenção"),
-            status if why.is_empty() => bail!("o Vault respondeu com o erro {status}"),
-            _ => bail!("o Vault respondeu: {why}"),
+            503 => bail!(tr!("o Vault da empresa está lacrado ou em manutenção", "the company's Vault is sealed or under maintenance")),
+            status if why.is_empty() => bail!("{}", trf!("o Vault respondeu com o erro {status}", "the Vault answered with error {status}")),
+            _ => bail!("{}", trf!("o Vault respondeu: {why}", "the Vault answered: {why}")),
         }
     }
 }
@@ -254,15 +272,15 @@ impl Http {
         let mut reply = sent.map_err(|e| anyhow!(unreachable(&e)))?;
         let status = reply.status().as_u16();
         if (300..400).contains(&status) {
-            let to = reply.headers().get("location").and_then(|l| l.to_str().ok()).unwrap_or("outro endereço");
+            let to = reply.headers().get("location").and_then(|l| l.to_str().ok()).unwrap_or(tr!("outro endereço", "another address"));
             let to = to.split("/v1/").next().unwrap_or(to);
-            bail!("o Vault pediu para usar outro endereço: {to}");
+            bail!("{}", trf!("o Vault pediu para usar outro endereço: {to}", "the Vault asked to use another address: {to}"));
         }
         let text = reply.body_mut().with_config().limit(MAX_ANSWER).read_to_string();
         let text = Zeroizing::new(text.map_err(|e| anyhow!(unreachable(&e)))?);
         let body = if text.trim().is_empty() { Value::Null } else { serde_json::from_str(&text).unwrap_or(Value::Null) };
         if body.is_null() && status == 200 {
-            bail!("nesse endereço não há um HashiCorp Vault");
+            bail!(tr!("nesse endereço não há um HashiCorp Vault", "there is no HashiCorp Vault at that address"));
         }
         Ok(Answer { status, body })
     }
@@ -273,15 +291,20 @@ fn unreachable(e: &ureq::Error) -> String {
     let text = e.to_string();
     let lower = text.to_lowercase();
     match e {
-        ureq::Error::HostNotFound => "o endereço do Vault não foi encontrado na rede".into(),
-        ureq::Error::Timeout(_) => format!("o Vault não respondeu em {} segundos", TIMEOUT.as_secs()),
-        _ if lower.contains("certificate") => format!(
-            "este computador não confia no certificado do Vault; escolha o certificado da empresa na configuração ({text})"
+        ureq::Error::HostNotFound => {
+            tr!("o endereço do Vault não foi encontrado na rede", "the Vault address was not found on the network").into()
+        }
+        ureq::Error::Timeout(_) => {
+            trf!("o Vault não respondeu em {} segundos", "the Vault did not answer within {} seconds", TIMEOUT.as_secs())
+        }
+        _ if lower.contains("certificate") => trf!(
+            "este computador não confia no certificado do Vault; escolha o certificado da empresa na configuração ({text})",
+            "this computer does not trust the Vault's certificate; choose the company's certificate in the settings ({text})"
         ),
         ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => {
-            "não há um Vault respondendo nesse endereço e porta".into()
+            tr!("não há um Vault respondendo nesse endereço e porta", "no Vault is answering at that address and port").into()
         }
-        _ => format!("não foi possível falar com o Vault: {text}"),
+        _ => trf!("não foi possível falar com o Vault: {text}", "could not talk to the Vault: {text}"),
     }
 }
 
@@ -294,7 +317,7 @@ fn read_ca(text: &str) -> Result<Vec<Certificate<'static>>, String> {
         }
     }
     if certs.is_empty() {
-        return Err("Esse arquivo não tem um certificado no formato PEM.".into());
+        return Err(tr!("Esse arquivo não tem um certificado no formato PEM.", "That file has no certificate in PEM format.").into());
     }
     Ok(certs)
 }
@@ -347,15 +370,28 @@ pub fn sign_in(config: &Config, secret: &str) -> Result<Session> {
             if let 400 | 403 = answer.status {
                 let why = answer.why().to_lowercase();
                 if why.contains("no handler") || why.contains("unsupported path") {
-                    bail!("o Vault não tem esse jeito de entrar em “{}”", config.login_mount());
+                    bail!(
+                        "{}",
+                        trf!(
+                            "o Vault não tem esse jeito de entrar em “{}”",
+                            "the Vault has no such sign-in method at “{}”",
+                            config.login_mount()
+                        )
+                    );
                 }
                 // What the Vault also says when the sign-in is kept somewhere else.
                 if answer.status == 403 {
                     let place = config.login_mount();
-                    bail!("o Vault recusou a entrada; confira o usuário, a senha e o caminho do login (“{place}”)");
+                    bail!(
+                        "{}",
+                        trf!(
+                            "o Vault recusou a entrada; confira o usuário, a senha e o caminho do login (“{place}”)",
+                            "the Vault refused the sign-in; check the username, the password and the login path (“{place}”)"
+                        )
+                    );
                 }
                 if why.contains("invalid") || why.contains("password") || why.contains("ldap") {
-                    bail!("o Vault não aceitou o usuário ou a senha");
+                    bail!(tr!("o Vault não aceitou o usuário ou a senha", "the Vault did not accept the username or password"));
                 }
             }
             let body = answer.ok()?;
@@ -364,18 +400,18 @@ pub fn sign_in(config: &Config, secret: &str) -> Result<Session> {
         Method::Token => {
             let token = Zeroizing::new(secret.trim().to_owned());
             if token.is_empty() || !token.chars().all(|c| c.is_ascii_graphic()) {
-                bail!("esse token não é válido");
+                bail!(tr!("esse token não é válido", "that token is not valid"));
             }
             let answer = http.call("auth/token/lookup-self", Some(&token), None)?;
             if answer.status == 403 {
-                bail!("o Vault não aceitou esse token");
+                bail!(tr!("o Vault não aceitou esse token", "the Vault did not accept that token"));
             }
             let data = &answer.ok()?["data"];
             let auth = json!({ "lease_duration": data["ttl"], "renewable": data["renewable"] });
             let who = data["display_name"].as_str().unwrap_or("token").to_owned();
             Ok(Session::new(http, config, token, false, who, &auth))
         }
-        Method::Oidc => bail!("esse jeito de entrar usa o navegador"),
+        Method::Oidc => bail!(tr!("esse jeito de entrar usa o navegador", "this sign-in method uses the browser")),
     }
 }
 
@@ -384,7 +420,12 @@ pub async fn sign_in_with_browser(config: Config, open: impl FnOnce(&str) -> Res
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", OIDC_PORT))
         .await
-        .with_context(|| format!("a porta {OIDC_PORT} deste computador, por onde o navegador responde, está ocupada"))?;
+        .with_context(|| {
+            trf!(
+                "a porta {OIDC_PORT} deste computador, por onde o navegador responde, está ocupada",
+                "port {OIDC_PORT} on this computer, where the browser answers, is in use"
+            )
+        })?;
     let nonce = Zeroizing::new(format!("{:032x}", rand::random::<u128>()));
     let mount = encode(config.login_mount());
     let (http, address) = {
@@ -402,10 +443,16 @@ pub async fn sign_in_with_browser(config: Config, open: impl FnOnce(&str) -> Res
         .await?
     };
     if address.is_empty() {
-        bail!("o Vault não permite o endereço de retorno http://localhost:{OIDC_PORT}/oidc/callback nessa função");
+        bail!(
+            "{}",
+            trf!(
+                "o Vault não permite o endereço de retorno http://localhost:{OIDC_PORT}/oidc/callback nessa função",
+                "the Vault does not allow the return address http://localhost:{OIDC_PORT}/oidc/callback for that role"
+            )
+        );
     }
     if !(address.starts_with("https://") || address.starts_with("http://")) {
-        bail!("o Vault mandou uma página de entrada inválida");
+        bail!(tr!("o Vault mandou uma página de entrada inválida", "the Vault sent an invalid sign-in page"));
     }
     open(&address)?;
 
@@ -426,8 +473,17 @@ pub async fn sign_in_with_browser(config: Config, open: impl FnOnce(&str) -> Res
             tokio::time::timeout(Duration::from_secs(5), read).await.ok();
             let answer = callback(&String::from_utf8_lossy(&request));
             let (status, text) = match &answer {
-                Some(Ok(_)) => ("200 OK", "Pronto. Pode fechar esta página e voltar ao MAO-SSHClient."),
-                Some(Err(_)) => ("400 Bad Request", "A entrada foi recusada. Volte ao MAO-SSHClient."),
+                Some(Ok(_)) => (
+                    "200 OK",
+                    tr!(
+                        "Pronto. Pode fechar esta página e voltar ao MAO-SSHClient.",
+                        "Done. You can close this page and go back to MAO-SSHClient."
+                    ),
+                ),
+                Some(Err(_)) => (
+                    "400 Bad Request",
+                    tr!("A entrada foi recusada. Volte ao MAO-SSHClient.", "The sign-in was refused. Go back to MAO-SSHClient."),
+                ),
                 None => ("404 Not Found", ""),
             };
             let page = format!(
@@ -442,7 +498,7 @@ pub async fn sign_in_with_browser(config: Config, open: impl FnOnce(&str) -> Res
             }
         }
     };
-    let query = tokio::time::timeout(OIDC_WAIT, wait).await.map_err(|_| anyhow!("a entrada no navegador demorou demais"))??;
+    let query = tokio::time::timeout(OIDC_WAIT, wait).await.map_err(|_| anyhow!(tr!("a entrada no navegador demorou demais", "the sign-in in the browser took too long")))??;
     off_thread(move || {
         let path = format!("auth/{mount}/oidc/callback?{}&client_nonce={}", query.as_str(), nonce.as_str());
         let body = http.call(&path, None, None)?.ok()?;
@@ -465,7 +521,7 @@ fn callback(request: &str) -> Option<Result<Zeroizing<String>>> {
     };
     Some(match (value("state"), value("code")) {
         (Some(state), Some(code)) => Ok(Zeroizing::new(format!("state={state}&code={code}"))),
-        _ => Err(anyhow!("a página de entrada da empresa recusou o acesso")),
+        _ => Err(anyhow!(tr!("a página de entrada da empresa recusou o acesso", "the company's sign-in page refused access"))),
     })
 }
 
@@ -529,9 +585,12 @@ impl Session {
         let token = Zeroizing::new(auth["client_token"].as_str().unwrap_or_default().to_owned());
         if token.is_empty() {
             if auth["mfa_requirement"].is_object() {
-                bail!("o Vault pede um segundo fator nessa conta, e isso só funciona aqui entrando pelo navegador");
+                bail!(tr!(
+                    "o Vault pede um segundo fator nessa conta, e isso só funciona aqui entrando pelo navegador",
+                    "the Vault asks for a second factor on this account, which only works here when signing in with the browser"
+                ));
             }
-            bail!("o Vault não completou a entrada");
+            bail!(tr!("o Vault não completou a entrada", "the Vault did not complete the sign-in"));
         }
         let who = auth["metadata"]["username"].as_str().or(auth["display_name"].as_str()).unwrap_or(&config.user);
         let who = who.to_owned();
@@ -587,12 +646,18 @@ impl Session {
         let answer = self.call(&path, Some(ask))?;
         if answer.status == 403 {
             self.denied()?;
-            bail!("a sua conta no Vault não tem permissão para assinar acessos com a função “{role}”");
+            bail!(
+                "{}",
+                trf!(
+                    "a sua conta no Vault não tem permissão para assinar acessos com a função “{role}”",
+                    "your Vault account is not allowed to sign access with the role “{role}”"
+                )
+            );
         }
-        let body = answer.ok().with_context(|| format!("o Vault não assinou o acesso do usuário “{user}”"))?;
+        let body = answer.ok().with_context(|| trf!("o Vault não assinou o acesso do usuário “{user}”", "the Vault did not sign access for the user “{user}”"))?;
         let signed = body["data"]["signed_key"].as_str().unwrap_or_default().trim();
         if signed.is_empty() {
-            bail!("o Vault não devolveu o acesso assinado");
+            bail!(tr!("o Vault não devolveu o acesso assinado", "the Vault did not return the signed access"));
         }
         Ok(signed.to_owned())
     }
@@ -638,7 +703,13 @@ impl Session {
                 404 => continue,
                 403 if folder.is_empty() => {
                     self.denied()?;
-                    bail!("a sua conta no Vault não pode ver a lista de servidores em “{place}”");
+                    bail!(
+                        "{}",
+                        trf!(
+                            "a sua conta no Vault não pode ver a lista de servidores em “{place}”",
+                            "your Vault account cannot see the list of servers at “{place}”"
+                        )
+                    );
                 }
                 403 => continue,
                 _ => {}
@@ -652,7 +723,13 @@ impl Session {
                 }
             }
             if found.len() > MAX_SERVERS {
-                bail!("há servidores demais em “{place}” (o limite é {MAX_SERVERS})");
+                bail!(
+                    "{}",
+                    trf!(
+                        "há servidores demais em “{place}” (o limite é {MAX_SERVERS})",
+                        "there are too many servers at “{place}” (the limit is {MAX_SERVERS})"
+                    )
+                );
             }
         }
 
@@ -705,7 +782,7 @@ impl Session {
 pub async fn off_thread<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     let (done, wait) = tokio::sync::oneshot::channel();
     std::thread::spawn(move || done.send(work()).ok());
-    wait.await.unwrap_or_else(|_| Err(anyhow!("a consulta ao Vault falhou")))
+    wait.await.unwrap_or_else(|_| Err(anyhow!(tr!("a consulta ao Vault falhou", "the request to the Vault failed"))))
 }
 
 #[cfg(test)]
@@ -745,6 +822,17 @@ mod tests {
         assert_eq!(ok("GET /oidc/callback?error=denied&state=xy HTTP/1.1\r\n"), Some(None));
         assert_eq!(ok("GET /favicon.ico HTTP/1.1\r\n"), None);
         assert_eq!(ok(""), None);
+    }
+
+    #[test]
+    fn methods_follow_the_language() {
+        use crate::i18n::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            assert_eq!(Method::Ldap.label(), "Network account (LDAP)");
+            assert_eq!(Method::all()[2], (Method::Oidc, "Browser (single sign-on)"));
+            assert_eq!(Config::default().check().unwrap_err(), "Fill in the Vault address.");
+        });
+        with_lang(Lang::Pt, || assert_eq!(Method::all(), Method::ALL));
     }
 
     #[test]

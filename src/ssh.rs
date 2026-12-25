@@ -100,7 +100,7 @@ impl client::Handler for Client {
 
     async fn check_server_key(&mut self, presented: &PublicKeyOrCertificate) -> Result<bool> {
         let key = presented.public_key();
-        let text = key.to_openssh().context("chave do servidor ilegível")?;
+        let text = key.to_openssh().context(tr!("chave do servidor ilegível", "unreadable server key"))?;
         // The comment isn't part of the key.
         let text = text.split_whitespace().take(2).collect::<Vec<_>>().join(" ");
         let saved = self.known.iter().find(|k| k.host == self.host && k.port == self.port);
@@ -110,7 +110,7 @@ impl client::Handler for Client {
         let previous = saved.map(|k| {
             russh::keys::PublicKey::from_openssh(&k.key)
                 .map(|k| k.fingerprint(HashAlg::Sha256).to_string())
-                .unwrap_or_else(|_| "desconhecida".into())
+                .unwrap_or_else(|_| tr!("desconhecida", "unknown").into())
         });
         let (answer, wait) = oneshot::channel();
         (self.emit)(Event::Host(HostQuestion {
@@ -123,7 +123,7 @@ impl client::Handler for Client {
             answer,
         }));
         match wait.await.unwrap_or(HostAnswer::Refuse) {
-            HostAnswer::Refuse => Err(anyhow!("a identidade do servidor não foi aceita")),
+            HostAnswer::Refuse => Err(anyhow!(tr!("a identidade do servidor não foi aceita", "the server identity was not accepted"))),
             HostAnswer::Once | HostAnswer::Always => Ok(true),
         }
     }
@@ -132,7 +132,7 @@ impl client::Handler for Client {
 async fn ask(emit: &Emit, title: &str, text: &str, fields: Vec<(String, bool)>) -> Result<Vec<String>> {
     let (answer, wait) = oneshot::channel();
     emit(Event::Secret(SecretQuestion { title: title.into(), text: text.into(), fields, answer }));
-    wait.await.ok().flatten().ok_or_else(|| anyhow!("conexão cancelada"))
+    wait.await.ok().flatten().ok_or_else(|| anyhow!(tr!("conexão cancelada", "connection cancelled")))
 }
 
 type Session = Handle<Client>;
@@ -152,30 +152,36 @@ async fn connect(target: &Target, emit: &Emit) -> Result<Vec<Session>> {
     };
     let mut sessions = Vec::new();
     let mut session = if let Some(jump) = &target.jump {
-        sessions = Box::pin(connect(jump, emit)).await.context("no servidor de salto")?;
-        emit(Event::Status(format!("Conectando a {} pelo servidor de salto…", b.host)));
+        sessions = Box::pin(connect(jump, emit)).await.context(tr!("no servidor de salto", "on the jump host"))?;
+        emit(Event::Status(trf!("Conectando a {} pelo servidor de salto…", "Connecting to {} through the jump host…", b.host)));
         let gateway = sessions.last().expect("a jump host always yields a session");
         let channel = tokio::time::timeout(
             CONNECT_TIMEOUT,
             gateway.channel_open_direct_tcpip(b.host.clone(), b.port as u32, "127.0.0.1", 0),
         )
         .await
-        .map_err(|_| anyhow!("o servidor de salto não conseguiu chegar ao destino a tempo"))?
-        .context("o servidor de salto recusou a ligação com o destino")?;
+        .map_err(|_| anyhow!(tr!("o servidor de salto não conseguiu chegar ao destino a tempo", "the jump host could not reach the destination in time")))?
+        .context(tr!("o servidor de salto recusou a ligação com o destino", "the jump host refused the link to the destination"))?;
         client::connect_stream(config, channel.into_stream(), handler).await?
     } else {
-        emit(Event::Status(format!("Conectando a {}…", b.host)));
+        emit(Event::Status(trf!("Conectando a {}…", "Connecting to {}…", b.host)));
         let socket = tokio::time::timeout(
             CONNECT_TIMEOUT,
             tokio::net::TcpStream::connect((b.host.as_str(), b.port)),
         )
         .await
-        .map_err(|_| anyhow!("o servidor não respondeu em {} segundos", CONNECT_TIMEOUT.as_secs()))?
-        .context("não foi possível chegar ao servidor")?;
+        .map_err(|_| {
+            anyhow!(trf!(
+                "o servidor não respondeu em {} segundos",
+                "the server did not answer within {} seconds",
+                CONNECT_TIMEOUT.as_secs()
+            ))
+        })?
+        .context(tr!("não foi possível chegar ao servidor", "could not reach the server"))?;
         socket.set_nodelay(true).ok();
         client::connect_stream(config, socket, handler).await?
     };
-    emit(Event::Status(format!("Entrando em {}…", b.host)));
+    emit(Event::Status(trf!("Entrando em {}…", "Signing in to {}…", b.host)));
     sign_in(&mut session, target, emit).await?;
     sessions.push(session);
     Ok(sessions)
@@ -184,8 +190,9 @@ async fn connect(target: &Target, emit: &Emit) -> Result<Vec<Session>> {
 async fn sign_in(session: &mut Session, target: &Target, emit: &Emit) -> Result<()> {
     let b = &target.bookmark;
     let user = if b.user.trim().is_empty() {
-        let text = format!("Com qual usuário entrar em {}?", b.host);
-        ask(emit, "Usuário", &text, vec![("Usuário".into(), true)]).await?.remove(0)
+        let text = trf!("Com qual usuário entrar em {}?", "Which username to sign in to {} with?", b.host);
+        let label = tr!("Usuário", "Username");
+        ask(emit, label, &text, vec![(label.into(), true)]).await?.remove(0)
     } else {
         b.user.trim().to_owned()
     };
@@ -197,15 +204,20 @@ async fn sign_in(session: &mut Session, target: &Target, emit: &Emit) -> Result<
     };
 
     if let Some(role) = &b.company {
-        let company = target.company.clone().context("entre no Vault da empresa para usar este servidor")?;
-        emit(Event::Status(format!("Pedindo ao Vault o acesso a {}…", b.host)));
+        let company = target.company.clone().context(tr!("entre no Vault da empresa para usar este servidor", "sign in to the company's Vault to use this server"))?;
+        emit(Event::Status(trf!("Pedindo ao Vault o acesso a {}…", "Asking the Vault for access to {}…", b.host)));
         match with_signed_key(session, company, role, &user).await? {
             AuthResult::Success => return Ok(()),
             // The server may still want something more, such as a one-time code.
             AuthResult::Failure { remaining_methods, partial_success: true } => methods = remaining_methods,
             AuthResult::Failure { .. } => bail!(
-                "o servidor não aceitou o acesso assinado pelo Vault; confira se ele confia na autoridade do Vault \
-                 e se o usuário “{user}” existe nele"
+                "{}",
+                trf!(
+                    "o servidor não aceitou o acesso assinado pelo Vault; confira se ele confia na autoridade do Vault \
+                     e se o usuário “{user}” existe nele",
+                    "the server did not accept the access signed by the Vault; check that it trusts the Vault's \
+                     authority and that the user “{user}” exists on it"
+                )
             ),
         }
     }
@@ -216,7 +228,7 @@ async fn sign_in(session: &mut Session, target: &Target, emit: &Emit) -> Result<
             AuthResult::Failure { remaining_methods, partial_success } => {
                 methods = remaining_methods;
                 if !partial_success {
-                    emit(Event::Status("O servidor não aceitou a chave.".into()));
+                    emit(Event::Status(tr!("O servidor não aceitou a chave.", "The server did not accept the key.").into()));
                 }
             }
         }
@@ -232,8 +244,9 @@ async fn sign_in(session: &mut Session, target: &Target, emit: &Emit) -> Result<
                 Some(p) => p,
                 None => {
                     tries += 1;
-                    let text = format!("{note}Senha de {user} em {}:", b.host);
-                    ask(emit, "Senha", &text, vec![("Senha".into(), false)]).await?.remove(0)
+                    let text = trf!("{note}Senha de {user} em {}:", "{note}Password for {user} on {}:", b.host);
+                    let label = tr!("Senha", "Password");
+                    ask(emit, label, &text, vec![(label.into(), false)]).await?.remove(0)
                 }
             };
             match session.authenticate_password(&user, &password).await? {
@@ -264,16 +277,16 @@ async fn sign_in(session: &mut Session, target: &Target, emit: &Emit) -> Result<
         } else {
             break;
         }
-        note = "Senha incorreta. ";
+        note = tr!("Senha incorreta. ", "Wrong password. ");
         if session.is_closed() {
-            bail!("o servidor encerrou a conexão depois das tentativas de senha");
+            bail!(tr!("o servidor encerrou a conexão depois das tentativas de senha", "the server closed the connection after the password attempts"));
         }
     }
     let names: Vec<&str> = methods.iter().map(<&str>::from).collect();
     if names.is_empty() {
-        bail!("o servidor recusou a entrada")
+        bail!(tr!("o servidor recusou a entrada", "the server refused the sign-in"))
     }
-    bail!("o servidor recusou a entrada (ele aceita: {})", names.join(", "))
+    bail!("{}", trf!("o servidor recusou a entrada (ele aceita: {})", "the server refused the sign-in (it accepts: {})", names.join(", ")))
 }
 
 async fn with_key(session: &mut Session, b: &Bookmark, user: &str, emit: &Emit) -> Result<AuthResult> {
@@ -285,12 +298,17 @@ async fn with_key(session: &mut Session, b: &Bookmark, user: &str, emit: &Emit) 
             Err(e) => {
                 let encrypted = matches!(e, russh::keys::Error::KeyIsEncrypted) || phrase.is_some();
                 if !encrypted || tries == PASSWORD_TRIES {
-                    return Err(anyhow!(e)).context("não foi possível ler a chave privada");
+                    return Err(anyhow!(e)).context(tr!("não foi possível ler a chave privada", "could not read the private key"));
                 }
-                let again = if phrase.is_some() { "Frase incorreta. " } else { "" };
-                let text = format!("{again}A chave “{}” é protegida por uma frase secreta:", b.key_name);
-                let fields = vec![("Frase secreta".into(), false)];
-                phrase = Some(ask(emit, "Frase da chave", &text, fields).await?.remove(0));
+                let again = if phrase.is_some() { tr!("Frase incorreta. ", "Wrong passphrase. ") } else { "" };
+                let text = trf!(
+                    "{again}A chave “{}” é protegida por uma frase secreta:",
+                    "{again}The key “{}” is protected by a passphrase:",
+                    b.key_name
+                );
+                let fields = vec![(tr!("Frase secreta", "Passphrase").into(), false)];
+                let title = tr!("Frase da chave", "Key passphrase");
+                phrase = Some(ask(emit, title, &text, fields).await?.remove(0));
                 tries += 1;
             }
         }
@@ -314,14 +332,20 @@ async fn with_signed_key(
 ) -> Result<AuthResult> {
     let seed = zeroize::Zeroizing::new(rand::random::<[u8; 32]>());
     let key: russh::keys::PrivateKey = russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&seed).into();
-    let public_key = key.public_key().to_openssh().context("não foi possível preparar a chave temporária")?;
+    let public_key = key.public_key().to_openssh().context(tr!("não foi possível preparar a chave temporária", "could not prepare the temporary key"))?;
     let signed = {
         let (role, user) = (role.to_owned(), user.to_owned());
         company::off_thread(move || company.sign(&role, &user, &public_key)).await?
     };
-    let certificate = russh::keys::Certificate::from_openssh(&signed).context("o Vault devolveu um acesso ilegível")?;
+    let certificate = russh::keys::Certificate::from_openssh(&signed).context(tr!("o Vault devolveu um acesso ilegível", "the Vault returned an unreadable access"))?;
     if !certificate.extensions().contains_key("permit-pty") {
-        bail!("a função “{role}” do Vault não permite abrir um terminal (falta a extensão permit-pty)");
+        bail!(
+            "{}",
+            trf!(
+                "a função “{role}” do Vault não permite abrir um terminal (falta a extensão permit-pty)",
+                "the Vault role “{role}” does not allow opening a terminal (the permit-pty extension is missing)"
+            )
+        );
     }
     let key = PrivateKeyWithHashAlg::new(Arc::new(key), None);
     Ok(session.authenticate_openssh_cert(user, key, certificate).await?)
@@ -360,8 +384,8 @@ async fn keyboard_interactive(
                 } else if let Some(p) = saved.take_if(|_| is_password) {
                     vec![p]
                 } else {
-                    let title = if name.trim().is_empty() { "Senha" } else { name.trim() };
-                    let text = format!("{note}{user} em {}. {}", b.host, instructions.trim());
+                    let title = if name.trim().is_empty() { tr!("Senha", "Password") } else { name.trim() };
+                    let text = trf!("{note}{user} em {}. {}", "{note}{user} on {}. {}", b.host, instructions.trim());
                     let fields = prompts
                         .iter()
                         .map(|p| (p.prompt.trim().trim_end_matches(':').to_owned(), p.echo))
@@ -472,7 +496,7 @@ async fn drive(
     let session = Arc::new(sessions);
     let main = session.last().expect("connect returns at least one session");
 
-    let shell = main.channel_open_session().await.context("o servidor não abriu um terminal")?;
+    let shell = main.channel_open_session().await.context(tr!("o servidor não abriu um terminal", "the server did not open a terminal"))?;
     let (cols, rows) = terminal.lock().unwrap().size();
     let modes = [(Pty::VERASE, 127), (Pty::ECHO, 1), (Pty::ICANON, 1), (Pty::ISIG, 1)];
     shell.request_pty(false, "xterm-256color", cols as u32, rows as u32, 0, 0, &modes).await?;
@@ -524,11 +548,13 @@ async fn drive(
                     }
                     emit(Event::Output);
                 }
-                Some(ChannelMsg::Failure) => break Err(anyhow!("o servidor não permite abrir um terminal")),
+                Some(ChannelMsg::Failure) => {
+                    break Err(anyhow!(tr!("o servidor não permite abrir um terminal", "the server does not allow opening a terminal")))
+                }
                 Some(ChannelMsg::ExitStatus { .. } | ChannelMsg::ExitSignal { .. }) => exited = true,
                 Some(ChannelMsg::Close) => break Ok(()),
                 None if exited => break Ok(()),
-                None => break Err(anyhow!("a conexão caiu")),
+                None => break Err(anyhow!(tr!("a conexão caiu", "the connection dropped"))),
                 _ => {}
             },
             command = commands.recv() => match command {
