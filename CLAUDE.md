@@ -2,7 +2,9 @@
 
 Cliente SSH de janela em Rust (eframe/egui) para Windows, Linux e macOS: terminais, navegador de arquivos SFTP, tela
 dividida, MultiExec, cofre criptografado e acesso temporário assinado pelo HashiCorp Vault. O comportamento segue um
-cliente SSH comercial para Windows, estudado antes; o que veio dele está em `MECHANICS.md`, com a origem de cada valor.
+cliente SSH comercial para Windows, estudado antes; o que veio dele está em `MECHANICS.md` e `mechanics.json`, com a
+origem de cada valor. Esses dois arquivos ficam só no computador de quem mantém o projeto: estão no `.gitignore` e
+nunca vão para o repositório, que é público.
 
 A pessoa dona do projeto não programa e escreve em português: explique resultados sem código.
 
@@ -74,7 +76,8 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
   inglês. Sem marcas nem logotipos de terceiros.
 - O idioma segue o sistema, ou o escolhido em Ajustes, que fica num arquivo pequeno fora do cofre (`language`, na pasta
   de configuração). Nos testes, use `i18n::with_lang`, nunca `i18n::set`: os testes rodam lado a lado.
-- `mechanics.json` só recebe valores com origem conhecida (`source`) ou marcados com `"estimated": true`.
+- `mechanics.json` só recebe valores com origem conhecida (`source`) ou marcados com `"estimated": true`. Ele e o
+  `MECHANICS.md` nunca entram no git.
 - Versão nova: mude `version` em `Cargo.toml`, compile para atualizar o `Cargo.lock`, registre as mudanças no
   `CHANGELOG.md` (português e inglês) e ajuste os nomes no `README.md`. O release do GitHub usa o trecho do CHANGELOG.
 - `README.md`, `CHANGELOG.md` e `VAULT.md` são escritos nos dois idiomas; mude as duas partes juntas.
