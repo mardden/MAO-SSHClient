@@ -1992,29 +1992,6 @@ fn shortcut(key: Key, m: Modifiers) -> Option<Action> {
     })
 }
 
-/// The help's list of shortcuts, in the language in use: `for (what, keys) in SHORTCUTS`.
-pub const SHORTCUTS: Shortcuts = Shortcuts;
-
-/// Stands for the shortcut list; it picks the language each time it is read.
-#[derive(Clone, Copy)]
-pub struct Shortcuts;
-
-impl IntoIterator for Shortcuts {
-    type Item = &'static (&'static str, &'static str);
-    type IntoIter = std::slice::Iter<'static, (&'static str, &'static str)>;
-    fn into_iter(self) -> Self::IntoIter {
-        shortcuts().iter()
-    }
-}
-
-/// So it can still be used like the list itself (`len`, `iter`, indexing).
-impl std::ops::Deref for Shortcuts {
-    type Target = [(&'static str, &'static str)];
-    fn deref(&self) -> &Self::Target {
-        shortcuts()
-    }
-}
-
 /// What each shortcut does and its keys, in the language in use.
 pub fn shortcuts() -> &'static [(&'static str, &'static str)] {
     if crate::i18n::is_en() { SHORTCUTS_EN } else { SHORTCUTS_PT }
@@ -2143,10 +2120,10 @@ mod tests {
         for (pt, en) in SHORTCUTS_PT.iter().zip(SHORTCUTS_EN) {
             assert_eq!(pt.1.replace(" ou ", " or "), en.1, "the keys are the same in both");
         }
-        let first = |lang| with_lang(lang, || SHORTCUTS.into_iter().next().copied());
+        let first = |lang| with_lang(lang, || shortcuts().first().copied());
         assert_eq!(first(Lang::Pt), Some(("Nova sessão", "Ctrl+Shift+N ou Ctrl+Alt+T")));
         assert_eq!(first(Lang::En), Some(("New session", "Ctrl+Shift+N or Ctrl+Alt+T")));
-        assert_eq!(with_lang(Lang::En, || SHORTCUTS[1].0), "Quick connect");
+        assert_eq!(with_lang(Lang::En, || shortcuts()[1].0), "Quick connect");
     }
 
     #[test]

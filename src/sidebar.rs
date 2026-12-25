@@ -29,13 +29,6 @@ fn columns() -> [(&'static str, f32); 6] {
 }
 
 /// A file's date as the file browser shows it: DD/MM/YYYY in Portuguese, MM/DD/YYYY in English.
-fn modified(secs: u32) -> String {
-    let format = tr!("%d/%m/%Y %H:%M", "%m/%d/%Y %H:%M");
-    chrono::DateTime::from_timestamp(secs as i64, 0)
-        .map(|t| t.with_timezone(&chrono::Local).format(format).to_string())
-        .unwrap_or_default()
-}
-
 impl App {
     pub(crate) fn sidebar(&mut self, ui: &mut Ui) {
         let fill = ui.visuals().panel_fill;
@@ -377,7 +370,7 @@ impl App {
                         Some(e) => [
                             name.to_owned(),
                             if e.is_dir { String::new() } else { theme::bytes(e.size) },
-                            e.modified.map(modified).unwrap_or_default(),
+                            e.modified.map(crate::theme::date).unwrap_or_default(),
                             e.owner.clone(),
                             e.group.clone(),
                             e.access.clone(),

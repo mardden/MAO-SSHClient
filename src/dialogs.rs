@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use eframe::egui::{self, Id, Key, RichText, TextEdit, Ui};
 use egui_phosphor::regular as icon;
 
-use crate::app::{Action, App, SHORTCUTS};
+use crate::app::{shortcuts, Action, App};
 use crate::company::{self, Method};
 use crate::i18n::{self, Choice, Lang};
 use crate::record;
@@ -623,7 +623,7 @@ impl App {
             Dialog::Help => {
                 title(ui, icon::KEYBOARD, ACCENT, tr!("Atalhos de teclado", "Keyboard shortcuts"));
                 egui::Grid::new("keys").num_columns(2).spacing([24.0, 6.0]).striped(true).show(ui, |ui| {
-                    for (what, keys) in SHORTCUTS {
+                    for (what, keys) in shortcuts() {
                         ui.label(*what);
                         ui.label(RichText::new(*keys).monospace().size(12.0));
                         ui.end_row();
