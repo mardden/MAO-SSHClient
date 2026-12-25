@@ -35,8 +35,13 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 - `--screenshot` abre a janela sem tomar o foco, salva a imagem e fecha. Mantenha funcionando: é a forma de ver a tela.
 - Cenas prontas: `cargo build --features devtools` e `sh tools/shots.sh four multi files transfer`; as fotos vão para
   `shots/` e a lista de cenas está em `src/demo.rs`. Depois rode `cargo build` de novo, para o programa ficar sem `--demo`.
-- `sh tools/pack.sh` (Linux) roda todos os testes e cria os pacotes do Ubuntu e do Mac em `dist/`.
-- `sh packaging/windows/build-exe.sh` (Windows, Git Bash) cria o programa final do Windows em `dist/`.
+- `sh tools/pack.sh` (Linux) roda todos os testes e cria os pacotes do Ubuntu/Debian (.deb), Red Hat/Fedora (.rpm),
+  Windows e Mac em `dist/`.
+- `sh packaging/windows/build-exe.sh` cria o programa final do Windows em `dist/`: no Windows (Git Bash) com as
+  ferramentas da Microsoft; no Linux com zig e `cargo-zigbuild`.
+- Os pacotes do Linux usam a biblioteca C 2.28, para rodar em Ubuntu 20.04, Debian 10, Red Hat 8 e mais novos.
+  Ferramentas: zig, `cargo install --locked cargo-zigbuild cargo-generate-rpm apple-codesign`, e
+  `rustup target add x86_64-pc-windows-gnu aarch64-apple-darwin`.
 - `python -I tools/check_mac_signature.py dist/<pacote do Mac>.zip` confere a assinatura do pacote do Mac.
 - `bash tools/real-vault.sh <pasta com um openssh-server descompactado>` (Linux) roda o teste marcado como `ignored`,
   com um HashiCorp Vault e um OpenSSH de verdade, temporários.
@@ -69,4 +74,6 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
 - "Seguir a pasta do terminal" só foi testado com o servidor de teste.
 - A receita do GitHub (`.github/workflows/build.yml`) nunca foi executada.
 - O programa não foi comparado lado a lado com o original em uso.
-- Existe um `rusty-ssh_0.3.1.exe` feito fora deste projeto; o código dele não está aqui. A versão deste código é 0.3.0.
+- O programa do Windows feito no Linux (0.42.0) abriu no Windows, mas não foi usado com servidores de verdade.
+  Os pacotes .deb e .rpm instalaram e rodaram em Ubuntu 20.04 e Rocky Linux 8 sem tela; a janela só foi vista no WSL.
+- Existe um `rusty-ssh_0.3.1.exe` feito fora deste projeto; o código dele não está aqui. A versão deste código é 0.42.0.

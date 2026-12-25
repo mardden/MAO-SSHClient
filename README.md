@@ -10,12 +10,17 @@ Precisa do [Rust](https://rustup.rs). O mesmo comando vale para Windows, Linux e
 
 O programa fica em `target/release/`. No Linux basta ter também um compilador C (`gcc`).
 
-Para o Windows, `sh packaging/windows/build-exe.sh` (no Git Bash) cria em `dist/` um programa de arquivo único, sem
-instalador: é só copiar e abrir. Ele não tem assinatura paga, então o Windows ou o antivírus pode avisar na primeira vez.
+Para o Windows, `sh packaging/windows/build-exe.sh` cria em `dist/` um programa de arquivo único, sem instalador: é só
+copiar e abrir. Roda no Git Bash do Windows ou no Linux (que precisa do que o começo do script lista). Ele não tem
+assinatura paga, então o Windows ou o antivírus pode avisar na primeira vez.
 
-Para o Ubuntu, `sh packaging/linux/build-deb.sh` (rodado no Linux) cria o instalador em `dist/`. Ele serve para a
-versão do Ubuntu em que foi criado e para as mais novas; o de `dist/` foi feito no Ubuntu 26.04 (64 bits, Intel/AMD).
-Para instalar: `sudo apt install ./rusty-ssh_0.3.0_amd64.deb`. Para remover: `sudo apt remove rusty-ssh`.
+Os pacotes do Linux são feitos no Linux e servem para computadores de 64 bits (Intel/AMD). Precisam do que o começo de
+`packaging/linux/build-program.sh` lista.
+
+- **Ubuntu e Debian** (Ubuntu 20.04, Debian 10 e mais novos): `sh packaging/linux/build-deb.sh`.
+  Para instalar: `sudo apt install ./rusty-ssh_0.42.0_amd64.deb`. Para remover: `sudo apt remove rusty-ssh`.
+- **Red Hat, Rocky, Alma e Fedora** (versão 8 e mais novas): `sh packaging/linux/build-rpm.sh`.
+  Para instalar: `sudo dnf install ./rusty-ssh-0.42.0-1.x86_64.rpm`. Para remover: `sudo dnf remove rusty-ssh`.
 
 Para Macs com processador Apple (M1 em diante, macOS 11 ou mais novo), `sh packaging/macos/build-app.sh` cria o
 aplicativo em `dist/`, tanto em um Mac como no Linux. Para instalar: abra o `.zip` no Mac e arraste **Rusty SSH** para
