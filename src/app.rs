@@ -1954,12 +1954,7 @@ fn private_dir(dir: &Path) -> std::io::Result<()> {
 /// Opens a file that came from a server. Only harmless kinds go to their usual program; all
 /// others open as plain text, so a downloaded script or program is never run by a double-click.
 fn open_file(path: &Path) -> Result<(), String> {
-    const SAFE: &[&str] = &[
-        "txt", "log", "md", "csv", "json", "xml", "yml", "yaml", "pdf", "png", "jpg", "jpeg", "gif", "bmp",
-        "webp", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "mp3", "mp4", "wav",
-    ];
-    let extension = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
-    if SAFE.contains(&extension.as_str()) {
+    if opens_in_its_own_program(path) {
         return open::that_detached(path).map_err(|e| format!("Não foi possível abrir o arquivo: {e}"));
     }
     let editors: &[(&str, &[&str])] = if cfg!(windows) {
@@ -1973,6 +1968,17 @@ fn open_file(path: &Path) -> Result<(), String> {
         std::process::Command::new(program).args(*args).arg(path).spawn().is_ok()
     });
     if opened { Ok(()) } else { Err(format!("Nenhum editor de texto encontrado. O arquivo está em {}", path.display())) }
+}
+
+/// The kinds that can't carry a program. The old Office formats (doc, xls, ppt) can carry macros,
+/// so they open as text like any other unknown kind.
+fn opens_in_its_own_program(path: &Path) -> bool {
+    const SAFE: &[&str] = &[
+        "txt", "log", "md", "csv", "json", "xml", "yml", "yaml", "pdf", "png", "jpg", "jpeg", "gif", "bmp",
+        "webp", "docx", "xlsx", "pptx", "odt", "ods", "odp", "mp3", "mp4", "wav",
+    ];
+    let extension = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+    SAFE.contains(&extension.as_str())
 }
 
 fn save_png(path: &Path, picture: &egui::ColorImage) -> Result<(), String> {
@@ -2008,5 +2014,15 @@ mod tests {
         let ctrl_shift = Modifiers::CTRL | Modifiers::SHIFT;
         assert_eq!(shortcut(Key::C, ctrl_shift), Some(Action::CopyText));
         assert_eq!(shortcut(Key::Num4, Modifiers::CTRL | Modifiers::ALT), Some(Action::Layout(Layout::Four)));
+    }
+
+    #[test]
+    fn files_that_could_carry_a_program_open_as_text() {
+        for safe in ["notas.TXT", "foto.png", "planilha.xlsx", "texto.docx", "manual.pdf"] {
+            assert!(opens_in_its_own_program(Path::new(safe)), "{safe}");
+        }
+        for risky in ["antigo.doc", "contas.XLS", "slides.ppt", "macro.docm", "script.sh", "programa.exe", "sem-tipo"] {
+            assert!(!opens_in_its_own_program(Path::new(risky)), "{risky}");
+        }
     }
 }

@@ -379,9 +379,14 @@ async fn sending_and_receiving() {
         keep_dates: true,
     };
     std::fs::create_dir(temp.local("volta")).unwrap();
+    // A file of the person's that happens to have the temporary name stays as it was.
+    std::fs::write(temp.local("volta/grande.bin.parcial"), "meu rascunho").unwrap();
     let t = c.transfer(down("grande.bin"), Overwrite::Yes).await;
     assert_eq!(t.state(), TransferState::Done);
     assert!(std::fs::read(temp.local("volta/grande.bin")).unwrap() == big);
+    assert_eq!(std::fs::read_to_string(temp.local("volta/grande.bin.parcial")).unwrap(), "meu rascunho");
+    assert!(!temp.local("volta/grande.bin.2.parcial").exists());
+    std::fs::remove_file(temp.local("volta/grande.bin.parcial")).unwrap();
     assert_eq!(std::fs::metadata(temp.local("volta/grande.bin")).unwrap().modified().unwrap(), old);
 
     // Whole folders, accents included.

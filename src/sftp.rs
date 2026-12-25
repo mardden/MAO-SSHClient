@@ -148,6 +148,25 @@ pub fn join(folder: &RemotePath, name: &[u8]) -> RemotePath {
 
 /// A name from the server made safe to create on this computer: it can never leave the chosen
 /// folder, and characters Windows refuses are replaced.
+/// Creates the file a download is written to before it gets its real name: "name.parcial", or
+/// "name.2.parcial" and so on when that one already exists. Never opens a file that was there.
+async fn new_partial(local: &Path) -> Result<(PathBuf, tokio::fs::File)> {
+    for n in 1..=100 {
+        let mut partial = local.as_os_str().to_owned();
+        if n > 1 {
+            partial.push(format!(".{n}"));
+        }
+        partial.push(".parcial");
+        let partial = PathBuf::from(partial);
+        match tokio::fs::OpenOptions::new().write(true).create_new(true).open(&partial).await {
+            Ok(file) => return Ok((partial, file)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    bail!("há arquivos .parcial demais nesta pasta")
+}
+
 pub fn local_name(remote: &RemotePath) -> Result<String> {
     let name = String::from_utf8_lossy(remote.as_bytes()).into_owned();
     if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\0']) {
@@ -476,11 +495,9 @@ impl Context {
                 continue;
             }
             // Arrives under a temporary name: a cut connection never leaves a half file that
-            // looks whole.
-            let mut partial = local.clone().into_os_string();
-            partial.push(".parcial");
-            let partial = PathBuf::from(partial);
-            if let Err(e) = self.receive_file(&remote, &partial, t).await {
+            // looks whole. The name is one nobody uses, so no file of the person's is touched.
+            let (partial, file) = new_partial(&local).await.with_context(|| format!("ao baixar {name}"))?;
+            if let Err(e) = self.receive_file(&remote, file, t).await {
                 tokio::fs::remove_file(&partial).await.ok();
                 return Err(e.context(format!("ao baixar {name}")));
             }
@@ -496,9 +513,8 @@ impl Context {
         Ok(())
     }
 
-    async fn receive_file(&self, remote: &RemotePath, local: &Path, t: &Transfer) -> Result<()> {
+    async fn receive_file(&self, remote: &RemotePath, mut to: tokio::fs::File, t: &Transfer) -> Result<()> {
         let mut from = self.sftp.open(remote.clone()).await?;
-        let mut to = tokio::fs::File::create(local).await?;
         let mut buffer = vec![0; COPY_BUFFER];
         loop {
             check(t)?;
