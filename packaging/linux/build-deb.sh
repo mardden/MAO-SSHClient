@@ -14,6 +14,9 @@ install -d -m755 "$root"
 install -Dm755 "$bin" "$root/usr/bin/mao-sshclient"
 install -Dm644 packaging/linux/mao-sshclient.desktop "$root/usr/share/applications/mao-sshclient.desktop"
 install -Dm644 packaging/linux/mao-sshclient.svg "$root/usr/share/icons/hicolor/scalable/apps/mao-sshclient.svg"
+# The program's license and those of the libraries in it travel with every copy.
+install -Dm644 LICENSE "$root/usr/share/doc/mao-sshclient/copyright"
+install -Dm644 THIRD-PARTY-LICENSES.txt "$root/usr/share/doc/mao-sshclient/THIRD-PARTY-LICENSES.txt"
 install -d "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<EOF
 Package: mao-sshclient

@@ -126,7 +126,7 @@ pub struct Tab {
     commands: mpsc::UnboundedSender<Command>,
     pub state: State,
     pub files: Files,
-    /// Takes part in multi-exec.
+    /// Takes part in broadcast typing.
     pub multi: bool,
     /// The person already saw this tab's latest state.
     pub seen: bool,

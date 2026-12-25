@@ -21,6 +21,8 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
   release de cada versão nova enviada para `main`.
 - O programa do Windows também pode ser gerado no Linux.
 - README e guia do administrador do Vault (`VAULT.md`) em português e inglês, e este CHANGELOG.
+- Licença MIT. As licenças das bibliotecas usadas aparecem em **Ajuda → Licenças** e vão dentro de cada pacote
+  (`THIRD-PARTY-LICENSES.txt`).
 
 **Mudado**
 - Novo nome: **MAO-SSHClient** (antes Rusty SSH). Os arquivos para baixar, o comando do Linux (`mao-sshclient`) e o
@@ -29,6 +31,9 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
   Vault no programa, com o endereço preenchido, continua com os nomes antigos; num cofre em que ele nunca foi
   configurado, os nomes novos entram sozinhos; o `VAULT.md` explica o que fazer num Vault preparado antes.
 - Os pacotes `.deb` funcionam a partir do Ubuntu 20.04 e do Debian 10 (antes, só no Ubuntu 26.04 em diante).
+- O modo de digitar em vários terminais ao mesmo tempo se chama **Transmitir**.
+- Novo aviso de fim de conexão no terminal, com as mesmas teclas: Enter ou Espaço fecha, R conecta de novo, S guarda
+  a saída num arquivo.
 
 **Segurança**
 - Um download não apaga mais, sem aviso, um arquivo com o nome temporário (`.parcial`) que já existia na pasta.
@@ -45,6 +50,8 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
   publishes the release of each new version pushed to `main`.
 - The Windows program can also be built on Linux.
 - README and the Vault administrator's guide (`VAULT.md`) in Portuguese and English, and this CHANGELOG.
+- MIT license. The licenses of the libraries used are shown in **Help → Licenses** and ship inside every package
+  (`THIRD-PARTY-LICENSES.txt`).
 
 **Changed**
 - New name: **MAO-SSHClient** (formerly Rusty SSH). The download files, the Linux command (`mao-sshclient`) and the Mac
@@ -53,6 +60,9 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
   up Vault in the program, with its address filled in, keeps the old names; in a vault where it was never set up, the
   new names come in on their own; `VAULT.md` explains what to do with a Vault prepared before.
 - The `.deb` packages run on Ubuntu 20.04 and Debian 10 and later (before, only Ubuntu 26.04 and later).
+- The mode for typing into several terminals at once is called **Broadcast**.
+- New end-of-connection notice in the terminal, with the same keys: Enter or Space closes, R connects again, S keeps
+  the output in a file.
 
 **Security**
 - A download no longer silently deletes a file that already had the temporary name (`.parcial`) in the folder.
@@ -75,7 +85,7 @@ A version made outside this project, as Rusty SSH. Its code is not here, so its 
 
 Primeira versão registrada, ainda como **Rusty SSH**, só em português.
 
-- Terminais em abas, com a tela dividida em 1, 2 ou 4 partes, e MultiExec para digitar em vários ao mesmo tempo.
+- Terminais em abas, com a tela dividida em 1, 2 ou 4 partes, e um modo para digitar em vários ao mesmo tempo.
 - Navegador de arquivos (SFTP): enviar, baixar, editar, renomear e apagar.
 - Cofre criptografado (Argon2id e XChaCha20-Poly1305) com conexões, senhas e chaves; exportar e importar.
 - Login por senha, chave, código (keyboard-interactive) e servidor de salto; aviso forte se a identidade do servidor
@@ -88,7 +98,7 @@ Primeira versão registrada, ainda como **Rusty SSH**, só em português.
 
 First recorded version, still as **Rusty SSH**, in Portuguese only.
 
-- Terminals in tabs, with the screen split in 1, 2 or 4 panes, and MultiExec to type into several at once.
+- Terminals in tabs, with the screen split in 1, 2 or 4 panes, and a mode to type into several at once.
 - File browser (SFTP): upload, download, edit, rename and delete.
 - Encrypted vault (Argon2id and XChaCha20-Poly1305) with connections, passwords and keys; export and import.
 - Sign-in with password, key, one-time codes (keyboard-interactive) and jump host; a strong warning if the server's

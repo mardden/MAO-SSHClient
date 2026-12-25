@@ -28,6 +28,18 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev pkg-config
       - run: cargo test --locked
+      # The packages carry THIRD-PARTY-LICENSES.txt: it must list the libraries Cargo.lock has today.
+      - if: runner.os == 'Linux'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+      - if: runner.os == 'Linux'
+        run: |
+          sh packaging/licenses/make.sh
+          git diff --exit-code THIRD-PARTY-LICENSES.txt || {
+            echo "::error::THIRD-PARTY-LICENSES.txt is out of date: run sh packaging/licenses/make.sh and commit it"
+            exit 1
+          }
 
   linux:
     runs-on: ubuntu-latest

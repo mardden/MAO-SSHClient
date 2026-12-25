@@ -12,3 +12,7 @@ pub mod ssh;
 pub mod term;
 pub mod theme;
 pub mod vault;
+
+/// The licenses of the libraries built into the program, which every copy must carry: shown in
+/// Help → Licenses. Written by `packaging/licenses/make.sh`; run it again when Cargo.lock changes.
+pub const THIRD_PARTY_LICENSES: &str = include_str!("../THIRD-PARTY-LICENSES.txt");

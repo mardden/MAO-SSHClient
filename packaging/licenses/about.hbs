@@ -1,0 +1,25 @@
+MAO-SSHClient: third-party licenses / licenças de terceiros
+===========================================================
+
+MAO-SSHClient is distributed under the MIT license (see LICENSE). It is built with the
+open-source components below, each under its own license, reproduced here as they require.
+
+O MAO-SSHClient é distribuído sob a licença MIT (veja LICENSE). Ele é feito com os
+componentes de código aberto abaixo, cada um com a própria licença, reproduzida aqui
+como elas exigem.
+
+{{#each overview}}
+- {{{name}}}: {{count}}
+{{/each}}
+
+{{#each licenses}}
+------------------------------------------------------------------------------
+{{{name}}} ({{id}})
+Used by / Usado por:
+{{#each used_by}}
+  - {{crate.name}} {{crate.version}}{{#if crate.repository}} ({{crate.repository}}){{/if}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}

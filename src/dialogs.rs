@@ -43,6 +43,7 @@ pub enum Dialog {
     Company(Box<CompanyForm>),
     Import(Import),
     Help,
+    Licenses,
 }
 
 #[derive(Default)]
@@ -631,6 +632,35 @@ impl App {
                 });
                 let tip = tr!("Selecionar no terminal já copia; o botão direito cola. Arraste arquivos para a janela para enviá-los.", "Selecting in the terminal copies; right-click pastes. Drag files onto the window to upload them.");
                 ui.label(RichText::new(tip).color(weak(ui)));
+                let mut licenses = false;
+                buttons(ui, |ui| {
+                    if primary(ui, tr!("Fechar", "Close"), true).clicked() || (enter && !fresh) {
+                        then = Then::Close;
+                    }
+                    licenses = secondary(ui, tr!("Licenças", "Licenses")).clicked();
+                });
+                if licenses {
+                    *dialog = Dialog::Licenses;
+                }
+            }
+            Dialog::Licenses => {
+                ui.set_width(640.0);
+                title(ui, icon::SCROLL, ACCENT, tr!("Licenças", "Licenses"));
+                ui.label(trf!(
+                    "MAO-SSHClient {}, licença MIT. Ele usa as bibliotecas de código aberto abaixo, cada uma com a própria licença.",
+                    "MAO-SSHClient {}, MIT license. It uses the open-source libraries below, each under its own license.",
+                    env!("CARGO_PKG_VERSION")
+                ));
+                ui.add_space(4.0);
+                let lines: Vec<&str> = crate::THIRD_PARTY_LICENSES.lines().collect();
+                let row = ui.text_style_height(&egui::TextStyle::Monospace);
+                egui::Frame::group(ui.style()).show(ui, |ui| {
+                    egui::ScrollArea::vertical().max_height(380.0).auto_shrink([false, true]).show_rows(ui, row, lines.len(), |ui, rows| {
+                        for line in &lines[rows] {
+                            ui.add(egui::Label::new(RichText::new(*line).monospace()).extend());
+                        }
+                    });
+                });
                 buttons(ui, |ui| {
                     if primary(ui, tr!("Fechar", "Close"), true).clicked() || (enter && !fresh) {
                         then = Then::Close;

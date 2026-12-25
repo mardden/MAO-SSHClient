@@ -68,6 +68,9 @@ def app(program, version, out):
     (contents / "MacOS/mao-sshclient").chmod(0o755)
     (contents / "Info.plist").write_text((HERE / "Info.plist").read_text("utf8").replace("@VERSION@", version), "utf8")
     (contents / "Resources/mao-sshclient.icns").write_bytes(icon())
+    # The program's license and those of the libraries in it travel with every copy.
+    for name in ("LICENSE", "THIRD-PARTY-LICENSES.txt"):
+        shutil.copyfile(HERE.parent.parent / name, contents / "Resources" / name)
 
 
 def pack(folder, out):

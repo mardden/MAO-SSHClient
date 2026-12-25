@@ -14,7 +14,14 @@ command -v cargo > /dev/null || { echo "cargo was not found: install Rust from h
 mkdir -p "$W" "$A/dist"
 copy=$(mktemp -d "$W/copy-XXXXXX")
 trap 'rm -rf "$copy"' EXIT
-cp -r "$A/Cargo.toml" "$A/Cargo.lock" "$A/src" "$A/tests" "$A/tools" "$A/packaging" "$copy/"
+# The license list follows Cargo.lock: written again first, when cargo-about is installed.
+if command -v cargo-about > /dev/null; then
+  sh "$A/packaging/licenses/make.sh" || { echo "THIRD-PARTY-LICENSES.txt could not be written"; exit 1; }
+else
+  echo "cargo-about was not found: THIRD-PARTY-LICENSES.txt was not checked"
+fi
+cp -r "$A/Cargo.toml" "$A/Cargo.lock" "$A/LICENSE" "$A/THIRD-PARTY-LICENSES.txt" "$A/src" "$A/tests" "$A/tools" \
+  "$A/packaging" "$copy/"
 cd "$copy" || exit 1
 export CARGO_TARGET_DIR="$W/target"
 

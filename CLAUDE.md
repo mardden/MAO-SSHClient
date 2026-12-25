@@ -1,7 +1,7 @@
 # MAO-SSHClient: guia para quem mantém o código
 
 Cliente SSH de janela em Rust (eframe/egui) para Windows, Linux e macOS: terminais, navegador de arquivos SFTP, tela
-dividida, MultiExec, cofre criptografado e acesso temporário assinado pelo HashiCorp Vault. O comportamento segue um
+dividida, transmissão para vários terminais, cofre criptografado e acesso temporário assinado pelo HashiCorp Vault. O comportamento segue um
 cliente SSH comercial para Windows, estudado antes; o que veio dele está em `MECHANICS.md` e `mechanics.json`, com a
 origem de cada valor. Esses dois arquivos ficam só no computador de quem mantém o projeto: estão no `.gitignore` e
 nunca vão para o repositório, que é público.
@@ -13,7 +13,7 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 | Arquivo | Conteúdo |
 |---|---|
 | `src/main.rs` | opções de linha de comando e abertura da janela |
-| `src/app.rs` | janela principal, abas, divisão, MultiExec, atalhos, ações |
+| `src/app.rs` | janela principal, abas, divisão, transmissão, atalhos, ações |
 | `src/sidebar.rs` | lateral: sessões salvas e navegador de arquivos |
 | `src/dialogs.rs` | todas as perguntas e formulários; aparece um por vez |
 | `src/session.rs` | o que a tela sabe de cada conexão aberta |
@@ -45,6 +45,10 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 - Os pacotes do Linux usam a biblioteca C 2.28, para rodar em Ubuntu 20.04, Debian 10, Red Hat 8 e mais novos.
   Ferramentas: zig, `cargo install --locked cargo-zigbuild cargo-generate-rpm apple-codesign`, e
   `rustup target add x86_64-pc-windows-gnu aarch64-apple-darwin`.
+- `sh packaging/licenses/make.sh` reescreve o `THIRD-PARTY-LICENSES.txt`, com a licença de cada biblioteca usada (precisa
+  de `cargo install --locked cargo-about --features cli`). Rode sempre que o `Cargo.lock` mudar: o arquivo vai dentro do
+  programa (Ajuda → Licenças) e dos pacotes, e o GitHub recusa um arquivo desatualizado. Uma biblioteca com licença
+  fora da lista de `packaging/licenses/about.toml` para a geração: veja a licença antes de acrescentá-la.
 - `python -I tools/check_mac_signature.py dist/<pacote do Mac>.zip` confere a assinatura do pacote do Mac.
 - `bash tools/real-vault.sh <pasta com um openssh-server descompactado>` (Linux) roda o teste marcado como `ignored`,
   com um HashiCorp Vault e um OpenSSH de verdade, temporários.

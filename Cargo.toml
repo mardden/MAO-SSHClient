@@ -2,7 +2,7 @@
 name = "mao-sshclient"
 version = "0.42.0"
 edition = "2021"
-description = "SSH client with file browser, split view, multi-exec and an encrypted vault"
+description = "SSH client with file browser, split view, broadcast typing and an encrypted vault"
 license = "MIT"
 repository = "https://github.com/mardden/MAO-SSHClient"
 default-run = "mao-sshclient"
@@ -29,6 +29,8 @@ assets = [
     { source = "target/release/mao-sshclient", dest = "/usr/bin/mao-sshclient", mode = "755" },
     { source = "packaging/linux/mao-sshclient.desktop", dest = "/usr/share/applications/mao-sshclient.desktop", mode = "644" },
     { source = "packaging/linux/mao-sshclient.svg", dest = "/usr/share/icons/hicolor/scalable/apps/mao-sshclient.svg", mode = "644" },
+    { source = "LICENSE", dest = "/usr/share/licenses/mao-sshclient/LICENSE", mode = "644", doc = true },
+    { source = "THIRD-PARTY-LICENSES.txt", dest = "/usr/share/licenses/mao-sshclient/THIRD-PARTY-LICENSES.txt", mode = "644", doc = true },
 ]
 recommends = { "xdg-utils" = "*", "xdg-desktop-portal" = "*" }
 

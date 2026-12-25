@@ -116,6 +116,7 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
             ("editor", 5) => press(raw, Key::N, Modifiers::CTRL | Modifiers::SHIFT),
             ("settings", 5) => app.act(ctx, Action::Settings),
             ("help", 5) => press(raw, Key::H, Modifiers::CTRL | Modifiers::SHIFT),
+            ("licenses", 5) => app.ask(mao_sshclient::dialogs::Dialog::Licenses),
             ("files", 5) => {
                 open(app, 1);
                 app.side = Some(Side::Files);
