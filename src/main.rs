@@ -64,7 +64,8 @@ fn main() {
         std::process::exit(2);
     });
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("MAO-SSHClient")
+        // The version comes from Cargo.toml, so every release shows its own, the same on every system.
+        .with_title(concat!("MAO-SSHClient v.", env!("CARGO_PKG_VERSION")))
         .with_app_id("mao-sshclient")
         .with_inner_size([1123.0, 768.0]) // the original's window
         .with_min_inner_size([640.0, 420.0]);

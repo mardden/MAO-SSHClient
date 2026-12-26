@@ -26,6 +26,7 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
   sessão marcada continua aberta, o que você digita vai só para ela, e as encerradas esperam.
 
 **Mudado**
+- O título da janela mostra a versão, como em `MAO-SSHClient v.0.43.1`.
 - O modo Transmitir passa a se chamar **MultiCast**.
 - No MultiCast, cada terminal tem uma borda, com mais espaço entre um e outro; a do terminal ativo é laranja.
 - O aviso de fim de conexão mostra uma tecla por linha.
@@ -47,6 +48,7 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
   checked session is still open, what you type goes only to it, and the ended ones wait.
 
 **Changed**
+- The window title shows the version, as in `MAO-SSHClient v.0.43.1`.
 - The Broadcast mode is now called **MultiCast**.
 - In MultiCast, each terminal has a border, with more space between them; the active terminal's is orange.
 - The end-of-connection notice shows one key per line.

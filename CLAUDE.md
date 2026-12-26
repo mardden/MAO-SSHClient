@@ -93,6 +93,8 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
   de configuração). Nos testes, use `i18n::with_lang`, nunca `i18n::set`: os testes rodam lado a lado.
 - `mechanics.json` só recebe valores com origem conhecida (`source`) ou marcados com `"estimated": true`. Ele e o
   `MECHANICS.md` nunca entram no git.
+- O título da janela é `MAO-SSHClient v.<versão>` em todos os sistemas (ex.: `MAO-SSHClient v.0.43.1`). O número vem do
+  `Cargo.toml` sozinho; não o escreva à mão.
 - Versão nova: mude `version` em `Cargo.toml`, compile para atualizar o `Cargo.lock`, registre as mudanças no
   `CHANGELOG.md` (português e inglês) e ajuste os nomes no `README.md`. O release do GitHub usa o trecho do CHANGELOG.
 - `README.md`, `CHANGELOG.md` e `VAULT.md` são escritos nos dois idiomas; mude as duas partes juntas.
