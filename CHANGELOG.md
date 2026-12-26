@@ -8,6 +8,20 @@ Every change that matters to people using the program, newest first. Each versio
 English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.43.2] — 2026-12-26
+
+### Português
+
+**Corrigido**
+- No Windows, o programa não tinha ícone próprio: fixado na barra de tarefas, aparecia um ícone genérico. Agora o ícone é
+  o mesmo dos outros sistemas. Quem já tinha fixado precisa desafixar e fixar de novo.
+
+### English
+
+**Fixed**
+- On Windows, the program had no icon of its own: pinned to the taskbar, it showed a generic one. Now it has the same icon
+  as on the other systems. Anyone who had already pinned it needs to unpin it and pin it again.
+
 ## [0.43.1] — 2026-12-26
 
 ### Português
@@ -21,8 +35,6 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
 **Corrigido**
 - O texto copiado no programa (ao selecionar com o mouse, com Ctrl+Shift+C ou nos campos) não chegava à área de
   transferência do sistema. Agora ele pode ser colado em qualquer lugar.
-- No Windows, o programa não tinha ícone próprio: fixado na barra de tarefas, aparecia um ícone genérico. Agora o ícone é
-  o mesmo dos outros sistemas. Quem já tinha fixado precisa desafixar e fixar de novo.
 - No MultiCast, as teclas do fim de conexão não faziam nada. Agora, quando todas as sessões marcadas terminam, Enter ou
   Espaço fecha todas, R reconecta todas e S salva a saída de cada uma num arquivo, na pasta escolhida. Enquanto alguma
   sessão marcada continua aberta, o que você digita vai só para ela, e as encerradas esperam.
@@ -45,8 +57,6 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
 **Fixed**
 - Text copied in the program (by selecting with the mouse, with Ctrl+Shift+C or in the fields) never reached the system
   clipboard. Now it can be pasted anywhere.
-- On Windows, the program had no icon of its own: pinned to the taskbar, it showed a generic one. Now it has the same icon
-  as on the other systems. Anyone who had already pinned it needs to unpin it and pin it again.
 - In MultiCast, the end-of-connection keys did nothing. Now, once every checked session has ended, Enter or Space closes
   them all, R reconnects them all and S saves the output of each one to a file, in the folder you choose. While any
   checked session is still open, what you type goes only to it, and the ended ones wait.

@@ -7171,7 +7171,7 @@ SOFTWARE.
 ------------------------------------------------------------------------------
 MIT License (MIT)
 Used by / Usado por:
-  - mao-sshclient 0.43.1 (https://github.com/mardden/MAO-SSHClient)
+  - mao-sshclient 0.43.2 (https://github.com/mardden/MAO-SSHClient)
 
 MIT License
 
