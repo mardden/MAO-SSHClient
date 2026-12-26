@@ -74,6 +74,11 @@ fn main() {
         // An empty picture keeps the application's own icon in the Dock.
         viewport = viewport.with_icon(egui::IconData::default());
     }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let icon = include_bytes!("../packaging/windows/mao-sshclient.png");
+        viewport = viewport.with_icon(eframe::icon_data::from_png_bytes(icon).expect("the icon is a picture"));
+    }
     let mut native = eframe::NativeOptions {
         // Ctrl+C must reach the terminal; the program does copy and paste itself.
         clipboard_shortcuts: false,

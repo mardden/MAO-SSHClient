@@ -85,4 +85,5 @@ def pack(folder, out):
             z.writestr(item, path.read_bytes())
 
 
-{"app": app, "zip": pack}[sys.argv[1]](*sys.argv[2:])
+if __name__ == "__main__":
+    {"app": app, "zip": pack}[sys.argv[1]](*sys.argv[2:])

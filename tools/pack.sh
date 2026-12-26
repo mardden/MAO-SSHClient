@@ -20,7 +20,7 @@ if command -v cargo-about > /dev/null; then
 else
   echo "cargo-about was not found: THIRD-PARTY-LICENSES.txt was not checked"
 fi
-cp -r "$A/Cargo.toml" "$A/Cargo.lock" "$A/LICENSE" "$A/THIRD-PARTY-LICENSES.txt" "$A/src" "$A/tests" "$A/tools" \
+cp -r "$A/Cargo.toml" "$A/Cargo.lock" "$A/build.rs" "$A/LICENSE" "$A/THIRD-PARTY-LICENSES.txt" "$A/src" "$A/tests" "$A/tools" \
   "$A/packaging" "$copy/"
 cd "$copy" || exit 1
 export CARGO_TARGET_DIR="$W/target"

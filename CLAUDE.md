@@ -30,6 +30,7 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 | `tests/` | testes de conexão; `tests/support/` tem um servidor SSH/SFTP e um Vault de mentira |
 | `docs/` | passo a passo do Vault, em português; a imagem dele vem da cena `howto-vault` |
 | `packaging/` | receitas dos pacotes de Windows, Ubuntu e Mac |
+| `build.rs` | grava o ícone dentro do `.exe`; o desenho se refaz com `packaging/windows/icon.py` |
 
 ## Compilar e testar
 
