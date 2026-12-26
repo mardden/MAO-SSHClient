@@ -17,10 +17,14 @@ use crate::ssh::{Command, Event, Target};
 use crate::term::{self, Input, ViewOptions};
 use crate::theme::{self, ribbon_button, weak, ACCENT, BLUE, GREEN, PURPLE, RED, YELLOW};
 use crate::record::{self, Plan};
+use crate::update;
 use crate::vault::{self, AuthKind, Bookmark, Settings, Vault, VaultError};
 
 /// The original's splitter thickness.
 const SPLITTER: f32 = 4.0;
+/// MultiCast: the space between terminals and the line around each one.
+const GRID_GAP: f32 = 8.0;
+const GRID_LINE: f32 = 2.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Layout {
@@ -83,6 +87,8 @@ pub enum Action {
     Sidebar,
     Fullscreen,
     SaveOutput,
+    /// The output of each of these, asked for once.
+    SaveOutputs(Vec<u64>),
     CopyText,
     Paste,
     Find,
@@ -91,6 +97,9 @@ pub enum Action {
     Help,
     Lock,
     Theme,
+    CheckUpdate,
+    /// Opens the page with the newer version.
+    GetUpdate,
 }
 
 struct Edit {
@@ -138,6 +147,9 @@ pub struct App {
     vault_path: PathBuf,
     pub vault: Option<Vault>,
     pub company: Company,
+    pub update: update::State,
+    /// Where the versions are published.
+    pub releases: String,
     pub settings: Settings,
     gate: Gate,
     pub tabs: Vec<Tab>,
@@ -213,6 +225,8 @@ impl App {
             vault_path,
             vault: None,
             company: Company::default(),
+            update: Default::default(),
+            releases: update::RELEASES.into(),
             settings,
             gate: Gate::default(),
             tabs: Vec::new(),
@@ -291,6 +305,22 @@ impl App {
         self.last_input = Instant::now();
         self.focus_terminal = true;
         theme::apply(ctx, self.settings.dark);
+        // Once each time the program runs, not at every unlock.
+        if self.settings.check_updates && self.update == update::State::Unknown {
+            self.check_update(ctx);
+        }
+    }
+
+    fn check_update(&mut self, ctx: &egui::Context) {
+        if self.update == update::State::Checking {
+            return;
+        }
+        self.update = update::State::Checking;
+        let releases = self.releases.clone();
+        let work = company::off_thread(move || update::check(&releases, env!("CARGO_PKG_VERSION")));
+        self.pick(ctx, async move {
+            Some(Message::Update(work.await.unwrap_or_else(|e| update::State::Failed(e.to_string()))))
+        });
     }
 
     pub fn lock(&mut self) {
@@ -623,6 +653,10 @@ impl App {
         if self.multi && self.tabs.len() < 2 {
             self.multi = false;
         }
+        // MultiCast shows every tab, also with an empty pane behind it: one must keep the keyboard.
+        if self.multi && self.active_id().is_none() {
+            self.active = self.panes[..shown].iter().position(Option::is_some).unwrap_or(self.active);
+        }
         self.focus_terminal = true;
     }
 
@@ -688,6 +722,19 @@ impl App {
                         Err(e) => self.say(trf!("Não foi possível salvar: {e}", "Could not save: {e}")),
                     }
                 }
+                Message::SaveOutputs(texts, folder) => {
+                    let saved: std::io::Result<Vec<_>> =
+                        texts.iter().map(|(name, text)| record::save(&folder, name, text)).collect();
+                    match saved {
+                        Ok(files) => self.say(trf!(
+                            "{} arquivos salvos em {}",
+                            "{} files saved to {}",
+                            files.len(),
+                            folder.display()
+                        )),
+                        Err(e) => self.say(trf!("Não foi possível salvar: {e}", "Could not save: {e}")),
+                    }
+                }
                 Message::RecordFolder(folder) => {
                     self.settings.record_folder = folder.display().to_string();
                     self.save_soon();
@@ -695,6 +742,17 @@ impl App {
                 Message::VaultExport(to) => self.export_vault(&to),
                 Message::VaultPicked(from) => {
                     self.offer_import(from);
+                }
+                Message::Update(state) => {
+                    // In Settings the answer shows beside the button.
+                    let settings = self.dialogs.iter().any(|d| matches!(d, Dialog::Settings(_)));
+                    if let (update::State::Newer(v), false) = (&state, settings) {
+                        self.say(trf!(
+                            "A versão {v} está disponível. Use o botão Atualizar, no alto da janela.",
+                            "Version {v} is available. Use the Update button at the top of the window."
+                        ));
+                    }
+                    self.update = state;
                 }
                 Message::Company(round, news) => self.company_news(ctx, round, news),
                 Message::CaPicked(text) => {
@@ -715,6 +773,12 @@ impl App {
                 ctx.copy_text(text);
             }
         }
+    }
+
+    /// The name and everything on the screen of each of these tabs.
+    fn outputs(&self, ids: &[u64]) -> Vec<(String, String)> {
+        let tabs = ids.iter().filter_map(|id| self.tab(*id));
+        tabs.map(|t| (t.title(), t.terminal.lock().unwrap().all_text())).collect()
     }
 
     fn session_event(&mut self, id: u64, event: Event) {
@@ -756,15 +820,15 @@ impl App {
                 let reason = why.as_ref().map(|w| format!("\x1b[91m{w}\x1b[0m\r\n")).unwrap_or_default();
                 let text = trf!(
                     "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?2004l\x1b[?1l\x1b[0m\x1b[?25h\r\n\
-                     {reason}\x1b[1;33m■ Conexão encerrada\x1b[0m\r\n\
-                     \x20 \x1b[1;36mEnter\x1b[0m/\x1b[1;36mEspaço\x1b[0m   fecha a aba\r\n\
-                     \x20 \x1b[1;36mR\x1b[0m              conecta de novo\r\n\
-                     \x20 \x1b[1;36mS\x1b[0m              guarda o que apareceu aqui num arquivo\r\n",
+                     {reason}\x1b[1;33mConexão encerrada\x1b[0m\r\n\
+                     \x20   - \x1b[1;36mEnter\x1b[0m/\x1b[1;36mEspaço\x1b[0m fecha a aba\r\n\
+                     \x20   - \x1b[1;36mR\x1b[0m conecta de novo\r\n\
+                     \x20   - \x1b[1;36mS\x1b[0m guarda o que apareceu aqui num arquivo\r\n",
                     "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?2004l\x1b[?1l\x1b[0m\x1b[?25h\r\n\
-                     {reason}\x1b[1;33m■ Connection closed\x1b[0m\r\n\
-                     \x20 \x1b[1;36mEnter\x1b[0m/\x1b[1;36mSpace\x1b[0m   closes the tab\r\n\
-                     \x20 \x1b[1;36mR\x1b[0m             connects again\r\n\
-                     \x20 \x1b[1;36mS\x1b[0m             keeps what appeared here in a file\r\n"
+                     {reason}\x1b[1;33mConnection closed\x1b[0m\r\n\
+                     \x20   - \x1b[1;36mEnter\x1b[0m/\x1b[1;36mSpace\x1b[0m closes the tab\r\n\
+                     \x20   - \x1b[1;36mR\x1b[0m connects again\r\n\
+                     \x20   - \x1b[1;36mS\x1b[0m keeps what appeared here in a file\r\n"
                 );
                 tab.terminal.lock().unwrap().feed(text.as_bytes());
                 tab.state = State::Ended(why);
@@ -898,6 +962,12 @@ impl App {
         }
     }
 
+    /// The ended sessions the keys are for; none while what is typed still goes to a server.
+    fn ended_tabs(&self, active: u64) -> Vec<u64> {
+        let typed = self.tabs.iter().filter(|t| if self.multi { t.multi } else { t.id == active });
+        all_ended(typed.map(|t| (t.id, matches!(t.state, State::Ended(_)))))
+    }
+
     fn keyboard(&mut self, ctx: &egui::Context) {
         if self.vault.is_none() || !self.dialogs.is_empty() {
             return;
@@ -920,11 +990,11 @@ impl App {
             return;
         }
         let (events, held) = ctx.input(|i| (i.events.clone(), i.modifiers));
-        let ended = matches!(self.tab(active).map(|t| &t.state), Some(State::Ended(_)));
+        let ended = self.ended_tabs(active);
         for e in events {
             match e {
                 UiEvent::Text(text) => {
-                    if ended && !self.multi {
+                    if !ended.is_empty() {
                         // `ended_key` answers these.
                     } else if held.alt && !held.ctrl && !cfg!(target_os = "macos") {
                         self.deliver(&Input::Text(format!("\x1b{text}")));
@@ -934,10 +1004,10 @@ impl App {
                 }
                 UiEvent::Ime(egui::ImeEvent::Commit(text)) => self.deliver(&Input::Text(text)),
                 UiEvent::Key { key, pressed: true, modifiers: m, repeat, .. } => {
-                    if ended && !self.multi {
+                    if !ended.is_empty() {
                         // A key still held down from before the end doesn't count.
                         if !repeat {
-                            self.actions.extend(ended_key(key, m, active));
+                            self.actions.extend(ended_key(key, m, &ended));
                         }
                     } else if key == Key::V && m.ctrl && !m.alt && self.settings.ctrl_v_pastes {
                         self.actions.push(Action::Paste);
@@ -1075,15 +1145,28 @@ impl App {
                 let on = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!on));
             }
-            Action::SaveOutput => {
-                if let Some(id) = active {
-                    let dialog = rfd::AsyncFileDialog::new()
-                        .set_title(tr!("Salvar a saída do terminal", "Save the terminal output"))
-                        .set_file_name("terminal.txt")
-                        .save_file();
-                    self.pick(ctx, async move {
-                        dialog.await.map(|f| Message::SaveOutput(id, f.path().to_owned()))
-                    });
+            Action::SaveOutput => self.act(ctx, Action::SaveOutputs(active.into_iter().collect())),
+            Action::SaveOutputs(ids) => {
+                let title = tr!("Salvar a saída do terminal", "Save the terminal output");
+                let dialog = rfd::AsyncFileDialog::new().set_title(title);
+                match ids[..] {
+                    [] => {}
+                    [id] => {
+                        let dialog = dialog.set_file_name("terminal.txt").save_file();
+                        self.pick(ctx, async move {
+                            dialog.await.map(|f| Message::SaveOutput(id, f.path().to_owned()))
+                        });
+                    }
+                    // Several: one folder, with a file for each.
+                    _ => {
+                        let title = tr!("Pasta para salvar a saída de cada terminal", "Folder for the output of each terminal");
+                        // Taken now: the tabs may be closed before the folder is chosen.
+                        let texts = self.outputs(&ids);
+                        let dialog = dialog.set_title(title).pick_folder();
+                        self.pick(ctx, async move {
+                            dialog.await.map(|f| Message::SaveOutputs(texts, f.path().to_owned()))
+                        });
+                    }
                 }
             }
             Action::CopyText => {
@@ -1101,6 +1184,14 @@ impl App {
             Action::Settings => self.ask(Dialog::Settings(Default::default())),
             Action::Help => self.ask(Dialog::Help),
             Action::Lock => self.lock(),
+            Action::CheckUpdate => self.check_update(ctx),
+            Action::GetUpdate => {
+                if let update::State::Newer(version) = &self.update {
+                    if let Err(e) = open::that_detached(update::page(version)) {
+                        self.say(trf!("Não foi possível abrir o navegador: {e}", "Could not open the browser: {e}"));
+                    }
+                }
+            }
             Action::Theme => {
                 self.settings.dark = !self.settings.dark;
                 theme::apply(ctx, self.settings.dark);
@@ -1199,6 +1290,12 @@ impl App {
                 let (i, label) = if self.settings.dark { (icon::SUN, tr!("Claro", "Light")) } else { (icon::MOON, tr!("Escuro", "Dark")) };
                 if ribbon_button(ui, i, label, YELLOW, false, tr!("Trocar as cores do programa", "Change the program's colors")).clicked() {
                     act = Some(Action::Theme);
+                }
+                if let update::State::Newer(version) = &self.update {
+                    let tip = trf!("Abrir a página para baixar a versão {version}", "Open the page to download version {version}");
+                    if ribbon_button(ui, icon::DOWNLOAD_SIMPLE, tr!("Atualizar", "Update"), GREEN, true, &tip).clicked() {
+                        act = Some(Action::GetUpdate);
+                    }
                 }
             });
         });
@@ -1634,12 +1731,16 @@ impl App {
         // The original's grid: two columns, as many rows as needed.
         let ids: Vec<u64> = self.tabs.iter().map(|t| t.id).collect();
         let rows = ids.len().div_ceil(2);
-        let area = full.with_min_y(head.max.y + 2.0);
-        let cell = egui::vec2((area.width() - 3.0) / 2.0, (area.height() - 3.0 * (rows as f32 - 1.0)) / rows as f32);
+        let area = full.with_min_y(head.max.y);
+        ui.painter().rect_filled(area, 0.0, ui.visuals().panel_fill);
+        let area = area.shrink(GRID_GAP / 2.0);
+        let gaps = GRID_GAP * (rows as f32 - 1.0);
+        let cell = egui::vec2((area.width() - GRID_GAP) / 2.0, (area.height() - gaps) / rows as f32);
         let active = self.active_id();
         for (i, id) in ids.into_iter().enumerate() {
-            let min = area.min + egui::vec2((i % 2) as f32 * (cell.x + 3.0), (i / 2) as f32 * (cell.y + 3.0));
-            let rect = Rect::from_min_size(min, cell);
+            let at = egui::vec2((i % 2) as f32 * (cell.x + GRID_GAP), (i / 2) as f32 * (cell.y + GRID_GAP));
+            let frame = Rect::from_min_size(area.min + at, cell);
+            let rect = frame.shrink(GRID_LINE);
             let head = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 24.0));
             let Some(tab) = self.tab_mut(id) else { continue };
             let fill = if tab.multi { ACCENT.gamma_multiply(0.3) } else { ui.visuals().faint_bg_color };
@@ -1653,6 +1754,8 @@ impl App {
             if self.tab(id).is_some_and(|t| !t.multi) {
                 ui.painter().rect_filled(rect.with_min_y(head.max.y), 0.0, Color32::from_black_alpha(110));
             }
+            let color = if active == Some(id) { ACCENT } else { Color32::from_gray(128) };
+            ui.painter().rect_stroke(frame, 0.0, egui::Stroke::new(GRID_LINE, color), egui::StrokeKind::Inside);
         }
     }
 
@@ -1958,16 +2061,22 @@ impl eframe::App for App {
     }
 }
 
-/// What a key does in a terminal whose session ended, as its closing words say.
-fn ended_key(key: Key, m: Modifiers, tab: u64) -> Option<Action> {
+/// These tabs (id, ended), when all of them ended. In MultiCast one that ended early waits for the
+/// others: a command typed for them has the letters and spaces that would close or reconnect it.
+fn all_ended(tabs: impl Iterator<Item = (u64, bool)>) -> Vec<u64> {
+    tabs.map(|(id, ended)| ended.then_some(id)).collect::<Option<_>>().unwrap_or_default()
+}
+
+/// What a key does in the terminals whose sessions ended, as their closing words say.
+fn ended_key(key: Key, m: Modifiers, tabs: &[u64]) -> Vec<Action> {
     if m.ctrl || m.alt || m.command {
-        return None;
+        return Vec::new();
     }
     match key {
-        Key::Enter | Key::Space => Some(Action::Close(tab)),
-        Key::R => Some(Action::Reconnect(tab)),
-        Key::S => Some(Action::SaveOutput),
-        _ => None,
+        Key::Enter | Key::Space => tabs.iter().map(|t| Action::Close(*t)).collect(),
+        Key::R => tabs.iter().map(|t| Action::Reconnect(*t)).collect(),
+        Key::S => vec![Action::SaveOutputs(tabs.to_vec())],
+        _ => Vec::new(),
     }
 }
 
@@ -2107,14 +2216,27 @@ mod tests {
 
     #[test]
     fn keys_after_the_session_ended() {
-        let press = |key| ended_key(key, Modifiers::NONE, 7);
-        assert_eq!(press(Key::Enter), Some(Action::Close(7)));
-        assert_eq!(press(Key::Space), Some(Action::Close(7)));
-        assert_eq!(press(Key::R), Some(Action::Reconnect(7)));
-        assert_eq!(press(Key::S), Some(Action::SaveOutput));
-        assert_eq!(ended_key(Key::S, Modifiers::SHIFT, 7), Some(Action::SaveOutput));
-        assert_eq!(press(Key::A), None);
-        assert_eq!(ended_key(Key::R, Modifiers::CTRL, 7), None);
+        let press = |key| ended_key(key, Modifiers::NONE, &[7]);
+        assert_eq!(press(Key::Enter), [Action::Close(7)]);
+        assert_eq!(press(Key::Space), [Action::Close(7)]);
+        assert_eq!(press(Key::R), [Action::Reconnect(7)]);
+        assert_eq!(press(Key::S), [Action::SaveOutputs(vec![7])]);
+        assert_eq!(ended_key(Key::S, Modifiers::SHIFT, &[7]), [Action::SaveOutputs(vec![7])]);
+        assert_eq!(press(Key::A), []);
+        assert_eq!(ended_key(Key::R, Modifiers::CTRL, &[7]), []);
+    }
+
+    #[test]
+    fn keys_after_every_multicast_session_ended() {
+        let press = |key| ended_key(key, Modifiers::NONE, &[7, 9]);
+        assert_eq!(press(Key::Enter), [Action::Close(7), Action::Close(9)]);
+        assert_eq!(press(Key::Space), press(Key::Enter));
+        assert_eq!(press(Key::R), [Action::Reconnect(7), Action::Reconnect(9)]);
+        assert_eq!(press(Key::S), [Action::SaveOutputs(vec![7, 9])]);
+
+        assert_eq!(all_ended([(7, true), (9, true)].into_iter()), [7, 9]);
+        assert!(all_ended([(7, true), (9, false)].into_iter()).is_empty(), "typing still goes to the other");
+        assert!(all_ended(std::iter::empty()).is_empty());
     }
 
     #[test]

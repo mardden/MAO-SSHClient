@@ -764,4 +764,42 @@ mod tests {
         t.feed(b"ab\x1b[6n");
         assert_eq!(&*got.lock().unwrap(), b"\x1b[1;3R");
     }
+
+    #[test]
+    fn selecting_with_the_mouse_copies() {
+        let drag = |copy_on_select| {
+            let terminal = Mutex::new(Terminal::new(80, 24, 100));
+            terminal.lock().unwrap().feed(b"servidor de teste");
+            let options = ViewOptions { font_size: 14.0, copy_on_select, focused: true };
+            let ctx = egui::Context::default();
+            let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(700.0, 400.0));
+            let button = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            let (from, to) = (Pos2::new(7.0, 12.0), Pos2::new(400.0, 12.0));
+            let frames = [
+                vec![],
+                vec![egui::Event::PointerMoved(from)],
+                vec![button(from, true)],
+                vec![egui::Event::PointerMoved(Pos2::new(100.0, 12.0))],
+                vec![egui::Event::PointerMoved(to)],
+                vec![button(to, false)],
+            ];
+            let mut copied = Vec::new();
+            for (n, events) in frames.into_iter().enumerate() {
+                let time = Some(n as f64 * 0.1);
+                let input = egui::RawInput { screen_rect: Some(rect), events, time, ..Default::default() };
+                let mut drawn = ctx.run_ui(input, |ui| {
+                    copied.extend(view(ui, rect, egui::Id::unique("t"), &terminal, &options).copy);
+                });
+                drawn.textures_delta.clear();
+            }
+            copied
+        };
+        assert_eq!(drag(true), ["servidor de teste"]);
+        assert!(drag(false).is_empty(), "turned off in Settings");
+    }
 }

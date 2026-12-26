@@ -56,7 +56,7 @@ fn safe_name(name: &str) -> String {
     if clean.is_empty() { "sessao".into() } else { clean.to_owned() }
 }
 
-fn create(plan: &Plan, time: &str) -> std::io::Result<(std::fs::File, PathBuf)> {
+fn create(plan: &Plan, time: &str, kind: &str) -> std::io::Result<(std::fs::File, PathBuf)> {
     std::fs::create_dir_all(&plan.folder)?;
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
@@ -69,13 +69,25 @@ fn create(plan: &Plan, time: &str) -> std::io::Result<(std::fs::File, PathBuf)> 
     let mut n = 1;
     loop {
         // Two sessions with one name may start in the same second.
-        let name = if n == 1 { format!("{base}.log") } else { format!("{base}-{n}.log") };
+        let name = if n == 1 { format!("{base}.{kind}") } else { format!("{base}-{n}.{kind}") };
         let path = plan.folder.join(name);
         match options.open(&path) {
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 1000 => n += 1,
             done => return done.map(|f| (f, path)),
         }
     }
+}
+
+fn now() -> String {
+    chrono::Local::now().format("%Y%m%d-%H%M%S").to_string()
+}
+
+/// Writes a terminal's text to a new file of its own: name-YYYYMMDD-HHMMSS.txt.
+pub fn save(folder: &Path, name: &str, text: &str) -> std::io::Result<PathBuf> {
+    let plan = Plan { folder: folder.to_owned(), name: name.to_owned() };
+    let (mut file, path) = create(&plan, &now(), "txt")?;
+    file.write_all(text.as_bytes())?;
+    Ok(path)
 }
 
 /// An open file. Writing happens on a thread of its own: a slow disk never holds up a terminal.
@@ -88,8 +100,7 @@ pub struct Recorder {
 impl Recorder {
     /// `failed` hears why, once, if the file can't be written any more.
     pub fn start(plan: &Plan, failed: impl FnOnce(String) + Send + 'static) -> Result<Self, String> {
-        let time = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
-        let (mut file, path) = create(plan, &time).map_err(|e| describe(&plan.folder, &e))?;
+        let (mut file, path) = create(plan, &now(), "log").map_err(|e| describe(&plan.folder, &e))?;
         let (send, receive) = mpsc::channel::<(Vec<u8>, usize)>();
         let place = path.clone();
         let writer = std::thread::spawn(move || {
@@ -308,8 +319,8 @@ mod tests {
     fn files_have_the_session_and_the_time() {
         let folder = std::env::temp_dir().join(format!("mao-sshclient-log-{:x}", rand::random::<u64>()));
         let plan = Plan { folder: folder.join("novos"), name: "Loja: site/1".into() };
-        let one = create(&plan, "20261224-130501").unwrap().1;
-        let two = create(&plan, "20261224-130501").unwrap().1;
+        let one = create(&plan, "20261224-130501", "log").unwrap().1;
+        let two = create(&plan, "20261224-130501", "log").unwrap().1;
         assert_eq!(one.file_name().unwrap(), "Loja_ site_1-20261224-130501.log");
         assert_eq!(two.file_name().unwrap(), "Loja_ site_1-20261224-130501-2.log");
         assert_eq!(safe_name(" ../.."), "_..".to_owned());
@@ -324,6 +335,18 @@ mod tests {
         let path = r.path.clone();
         drop(r);
         assert_eq!(std::fs::read_to_string(path).unwrap(), "olá\nsem fim\n");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn terminals_with_one_name_are_saved_apart() {
+        let folder = std::env::temp_dir().join(format!("mao-sshclient-save-{:x}", rand::random::<u64>()));
+        let one = save(&folder, "Loja/1", "um\n").unwrap();
+        let two = save(&folder, "Loja/1", "dois\n").unwrap();
+        assert_ne!(one, two);
+        assert_eq!(one.extension().unwrap(), "txt");
+        assert_eq!(std::fs::read_to_string(one).unwrap(), "um\n");
+        assert_eq!(std::fs::read_to_string(two).unwrap(), "dois\n");
         std::fs::remove_dir_all(folder).unwrap();
     }
 

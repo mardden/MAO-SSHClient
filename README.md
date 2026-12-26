@@ -49,6 +49,10 @@ Em **Ajustes** também dá para **exportar** o cofre (um arquivo criptografado, 
 outro: as sessões dele entram no cofre atual. Em um computador sem cofre, a primeira tela oferece importar o arquivo
 inteiro.
 
+Ao abrir, o programa pergunta ao GitHub se há uma **versão nova** e, se houver, mostra o botão **Atualizar**, que abre a
+página para baixar. Nenhum dado seu é enviado, e nada é baixado sozinho. Em **Ajustes → Atualizações** dá para desligar
+isso ou verificar na hora.
+
 **Ajustes → Saída das sessões** salva o que cada sessão mostra em `nomedasessao-AAAAMMDD-HHMMSS.log`, na pasta
 escolhida. Vai só o texto, sem cores nem programas de tela cheia (editores, monitores), e sem criptografia.
 
@@ -64,7 +68,9 @@ normalmente.
 
 O botão **Vault** entra no HashiCorp Vault da empresa com a conta da pessoa, lista os servidores liberados para ela e
 conecta com um acesso temporário assinado pelo Vault, sem nenhuma chave de servidor no computador.
-O administrador prepara o Vault e os servidores seguindo o guia `VAULT.md`.
+O administrador prepara o Vault e os servidores seguindo o passo a passo
+[Como configurar o HashiCorp Vault](docs/howto-vault-hashicorp.md); o [guia do administrador](VAULT.md) traz a
+referência completa.
 
 ### Compilar
 
@@ -140,6 +146,10 @@ Without the master password there is no way to open it.
 **Settings** can also **export** the vault (an encrypted file, with the same master password) and **import** another:
 its sessions join the current vault. On a computer with no vault, the first screen offers to import the whole file.
 
+When it opens, the program asks GitHub whether there is a **new version** and, if so, shows the **Update** button, which
+opens the download page. None of your data is sent, and nothing is downloaded on its own. **Settings → Updates** turns
+this off or checks on the spot.
+
 **Settings → Session output** saves what each session shows to `sessionname-YYYYMMDD-HHMMSS.log`, in the chosen folder.
 Only the text goes there, without colors or full-screen programs (editors, monitors), and without encryption.
 
@@ -154,7 +164,8 @@ The program was called **Rusty SSH** up to version 0.3. A vault created under th
 
 The **Vault** button signs in to the company's HashiCorp Vault with the person's own account, lists the servers they
 may use and connects with temporary access signed by Vault, with no server key on the computer.
-The administrator sets up Vault and the servers following the `VAULT.md` guide.
+The administrator sets up Vault and the servers following the [administrator's guide](VAULT.md#english-us). There is
+also a [step-by-step guide](docs/howto-vault-hashicorp.md), in Portuguese.
 
 ### Build
 

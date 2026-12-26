@@ -11,6 +11,7 @@ pub mod sidebar;
 pub mod ssh;
 pub mod term;
 pub mod theme;
+pub mod update;
 pub mod vault;
 
 /// The licenses of the libraries built into the program, which every copy must carry: shown in

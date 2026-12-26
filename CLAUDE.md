@@ -23,10 +23,12 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 | `src/record.rs` | grava a saída das sessões em `.log` |
 | `src/vault.rs` | cofre local (Argon2id + XChaCha20-Poly1305), exportar e importar |
 | `src/company.rs` | HashiCorp Vault: login, lista de servidores, assinatura da chave |
+| `src/update.rs` | pergunta ao GitHub se há versão nova (só avisa, não baixa) |
 | `src/theme.rs` | cores, fontes e componentes comuns |
 | `src/i18n.rs` | os dois idiomas: escolha, idioma do sistema, `tr!` e `trf!` |
 | `src/demo.rs` | só com `--features devtools`: cenas com servidores de teste |
 | `tests/` | testes de conexão; `tests/support/` tem um servidor SSH/SFTP e um Vault de mentira |
+| `docs/` | passo a passo do Vault, em português; a imagem dele vem da cena `howto-vault` |
 | `packaging/` | receitas dos pacotes de Windows, Ubuntu e Mac |
 
 ## Compilar e testar
@@ -52,6 +54,8 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 - `python -I tools/check_mac_signature.py dist/<pacote do Mac>.zip` confere a assinatura do pacote do Mac.
 - `bash tools/real-vault.sh <pasta com um openssh-server descompactado>` (Linux) roda o teste marcado como `ignored`,
   com um HashiCorp Vault e um OpenSSH de verdade, temporários.
+- `cargo test --test clipboard -- --ignored` confere se o que é copiado chega ao sistema. Ele troca o que está na área
+  de transferência do computador, por isso só roda quando pedido.
 - Compilado até aqui com Rust 1.101.0. Para criar o pacote do Mac no Linux, veja o começo de
   `packaging/macos/build-app.sh`.
 
@@ -75,7 +79,11 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
   um OpenSSH de verdade, veja o teste `post_quantum_with_a_real_openssh` em `tests/connection.rs`.
 - Se o acesso assinado falhar, não tente a senha por conta própria.
 - Downloads chegam com nome temporário; um interrompido nunca parece completo.
-- Fim de sessão: Enter ou Espaço fecha, R reconecta, S salva a saída.
+- Toda mudança vale por igual no Windows, no Linux e no Mac: mesma função, mesma aparência e mesma versão nos quatro
+  pacotes. Nada é feito só para um sistema, a não ser o que o próprio sistema exige; antes de dar uma mudança por
+  pronta, crie os pacotes de todos com `sh tools/pack.sh`.
+- Fim de sessão: Enter ou Espaço fecha, R reconecta, S salva a saída. No MultiCast, as teclas valem para todas as
+  sessões marcadas, quando todas terminaram; enquanto uma continua aberta, a digitação vai só para ela.
 - Testes e cenas usam só servidores deste computador, nunca endereços reais. Não abra o cofre da pessoa em testes:
   use `--vault <arquivo>`.
 - Textos da tela em português do Brasil e inglês dos EUA, lado a lado com `tr!("pt", "en")` ou

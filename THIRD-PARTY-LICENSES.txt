@@ -8,7 +8,7 @@ O MAO-SSHClient é distribuído sob a licença MIT (veja LICENSE). Ele é feito 
 componentes de código aberto abaixo, cada um com a própria licença, reproduzida aqui
 como elas exigem.
 
-- MIT License: 352
+- MIT License: 366
 - ISC License: 26
 - Apache License 2.0: 22
 - Unicode License v3: 6
@@ -3533,6 +3533,8 @@ Used by / Usado por:
   - wayland-backend 0.3.17 (https://github.com/smithay/wayland-rs)
   - wayland-client 0.31.15 (https://github.com/smithay/wayland-rs)
   - wayland-cursor 0.31.14 (https://github.com/smithay/wayland-rs)
+  - wayland-protocols-experimental 20250721.0.1 (https://github.com/smithay/wayland-rs)
+  - wayland-protocols-misc 0.3.12 (https://github.com/smithay/wayland-rs)
   - wayland-protocols-plasma 0.3.12 (https://github.com/smithay/wayland-rs)
   - wayland-protocols-wlr 0.3.12 (https://github.com/smithay/wayland-rs)
   - wayland-protocols 0.32.13 (https://github.com/smithay/wayland-rs)
@@ -3592,6 +3594,32 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+
+------------------------------------------------------------------------------
+MIT License (MIT)
+Used by / Usado por:
+  - quick-error 2.0.1 (http://github.com/tailhook/quick-error)
+
+Copyright (c) 2015 The quick-error Developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 
 ------------------------------------------------------------------------------
@@ -4484,6 +4512,32 @@ DEALINGS IN THE SOFTWARE.
 ------------------------------------------------------------------------------
 MIT License (MIT)
 Used by / Usado por:
+  - smithay-clipboard 0.7.3 (https://github.com/smithay/smithay-clipboard)
+
+Copyright (c) 2018 Lucas Timmins & Victor Berger
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+------------------------------------------------------------------------------
+MIT License (MIT)
+Used by / Usado por:
   - fearless_simd 1.4.0 (https://github.com/linebender/fearless_simd)
   - kurbo 0.13.2 (https://github.com/linebender/kurbo)
   - peniko 0.6.1 (https://github.com/linebender/peniko)
@@ -4584,6 +4638,7 @@ DEALINGS IN THE SOFTWARE.
 MIT License (MIT)
 Used by / Usado por:
   - smithay-client-toolkit 0.19.2 (https://github.com/smithay/client-toolkit)
+  - smithay-client-toolkit 0.20.0 (https://github.com/smithay/client-toolkit)
 
 Copyright (c) 2018 Victor Berger
 
@@ -4609,6 +4664,7 @@ THE SOFTWARE.
 MIT License (MIT)
 Used by / Usado por:
   - calloop 0.13.0 (https://github.com/Smithay/calloop)
+  - calloop 0.14.5 (https://github.com/Smithay/calloop)
 
 Copyright (c) 2018 Victor Berger
 
@@ -5879,6 +5935,7 @@ DEALINGS IN THE SOFTWARE.
 MIT License (MIT)
 Used by / Usado por:
   - calloop-wayland-source 0.3.0 (https://github.com/smithay/calloop-wayland-source)
+  - calloop-wayland-source 0.4.2 (https://github.com/smithay/calloop-wayland-source)
 
 Copyright (c) 2023 Kirill Chibisov
 
@@ -6473,6 +6530,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 ------------------------------------------------------------------------------
 MIT License (MIT)
 Used by / Usado por:
+  - zerocopy-derive 0.8.66 (https://github.com/google/zerocopy)
   - zerocopy 0.8.66 (https://github.com/google/zerocopy)
 
 Copyright 2023 The Fuchsia Authors
@@ -6541,6 +6599,20 @@ DEALINGS IN THE SOFTWARE.
 The above is the version of the MIT "Expat" License used by X.org:
 
     http://cgit.freedesktop.org/xorg/xserver/tree/COPYING
+
+
+------------------------------------------------------------------------------
+MIT License (MIT)
+Used by / Usado por:
+  - fax 0.2.7 (https://github.com/pdf-rs/fax)
+
+Copyright © 2021 The pdf-rs contributers.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 ------------------------------------------------------------------------------
@@ -6621,6 +6693,34 @@ Used by / Usado por:
 MIT License
 
 Copyright (c) 2017 Nikolai Vazquez
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+------------------------------------------------------------------------------
+MIT License (MIT)
+Used by / Usado por:
+  - tiff 0.11.3 (https://github.com/image-rs/image-tiff)
+
+MIT License
+
+Copyright (c) 2018 PistonDevelopers
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -7071,7 +7171,7 @@ SOFTWARE.
 ------------------------------------------------------------------------------
 MIT License (MIT)
 Used by / Usado por:
-  - mao-sshclient 0.42.0 (https://github.com/mardden/MAO-SSHClient)
+  - mao-sshclient 0.43.1 (https://github.com/mardden/MAO-SSHClient)
 
 MIT License
 
@@ -7227,6 +7327,35 @@ SOFTWARE.
 ------------------------------------------------------------------------------
 MIT License (MIT)
 Used by / Usado por:
+  - zune-core 0.5.5 (https://github.com/etemesi254/zune-image)
+  - zune-jpeg 0.5.17 (https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg)
+
+MIT License
+
+Copyright (c) zune-image developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+------------------------------------------------------------------------------
+MIT License (MIT)
+Used by / Usado por:
   - miniz_oxide 0.8.9 (https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide)
   - miniz_oxide 0.9.1 (https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide)
 
@@ -7326,6 +7455,7 @@ DEALINGS IN THE SOFTWARE.
 MIT License (MIT)
 Used by / Usado por:
   - color 0.3.3 (https://github.com/linebender/color)
+  - half 2.7.1 (https://github.com/VoidStarKat/half-rs)
   - linebender_resource_handle 0.1.1 (https://github.com/linebender/raw_resource_handle)
 
 MIT License
@@ -7986,6 +8116,35 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+------------------------------------------------------------------------------
+MIT License (MIT)
+Used by / Usado por:
+  - weezl 0.1.12 (https://github.com/image-rs/weezl)
+
+The MIT License (MIT)
+
+Copyright (c) HeroicKatora 2020
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 
 
 ------------------------------------------------------------------------------

@@ -12,6 +12,7 @@ use std::path::PathBuf;
 
 use eframe::egui::{self, Event, Key, Modifiers};
 use mao_sshclient::app::{Action, App, Layout, Side};
+use mao_sshclient::update::State;
 use mao_sshclient::vault::{AuthKind, Bookmark, KnownHost, Vault};
 use server::{start, Login, TestServer};
 
@@ -103,6 +104,21 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
     other.save().unwrap();
     let other = other.path().to_owned();
     vault.data.settings.dark = !scene.ends_with("-light");
+    // Never the real page of releases: one that announces a version far ahead, or nobody at all.
+    app.releases = "http://127.0.0.1:9/releases".into();
+    vault.data.settings.check_updates = scene.starts_with("update");
+    if scene.starts_with("update") && !scene.starts_with("update-failed") {
+        let github = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        app.releases = format!("http://{}/releases", github.local_addr().unwrap());
+        let latest = if scene.starts_with("update-none") { env!("CARGO_PKG_VERSION") } else { "99.0.0" };
+        std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            for mut c in github.incoming().flatten() {
+                c.read(&mut [0; 4096]).ok();
+                write!(c, "HTTP/1.1 302 Found\r\nLocation: /releases/tag/v{latest}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").ok();
+            }
+        });
+    }
     if !scene.starts_with("gate") {
         app.unlock(ctx, vault);
     }
@@ -115,6 +131,10 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
             ("host", 5) => open(app, 1),
             ("editor", 5) => press(raw, Key::N, Modifiers::CTRL | Modifiers::SHIFT),
             ("settings", 5) => app.act(ctx, Action::Settings),
+            // Found on opening; then the button in Settings.
+            ("update", 5) => open(app, 1),
+            ("update-settings" | "update-none" | "update-failed", 5) => app.act(ctx, Action::Settings),
+            ("update-settings" | "update-none" | "update-failed", 60) => app.act(ctx, Action::CheckUpdate),
             ("help", 5) => press(raw, Key::H, Modifiers::CTRL | Modifiers::SHIFT),
             ("licenses", 5) => app.ask(mao_sshclient::dialogs::Dialog::Licenses),
             ("files", 5) => {
@@ -133,6 +153,31 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
             ("multi", 55) => app.tabs[3].multi = false,
             ("multi", 60) => type_line(raw, "uptime"),
             ("four", 60) => type_line(raw, "uptime"),
+            // MultiCast after the end: the fourth is unticked and goes on. In "-mixed" only one ended.
+            ("multi-ended" | "multi-close" | "multi-again" | "multi-mixed", 5) => open(app, 4),
+            ("multi-ended" | "multi-close" | "multi-again" | "multi-mixed", 50) => {
+                app.act(ctx, Action::Multi);
+                app.tabs[3].multi = false;
+                if scene == "multi-mixed" {
+                    app.tabs[1].multi = false;
+                    app.tabs[2].multi = false;
+                }
+            }
+            ("multi-ended" | "multi-close" | "multi-again" | "multi-mixed", 55) => type_line(raw, "exit"),
+            ("multi-mixed", 75) => {
+                app.tabs[1].multi = true;
+                app.tabs[2].multi = true;
+            }
+            ("multi-close", 80) => press(raw, Key::Enter, Modifiers::NONE),
+            ("multi-again", 80) => press(raw, Key::R, Modifiers::NONE),
+            ("multi-mixed", 80) => {
+                // As a keyboard does it: a key and its text, S, R and the space bar among them.
+                for (key, text) in [(Key::L, "l"), (Key::S, "s"), (Key::Space, " "), (Key::R, "r")] {
+                    press(raw, key, Modifiers::NONE);
+                    raw.events.push(Event::Text(text.into()));
+                }
+                press(raw, Key::Enter, Modifiers::NONE);
+            }
             ("ended", 5) => open(app, 1),
             ("ended", 60) => type_line(raw, "exit"),
             // Reconnects with R, then closes again.
@@ -198,6 +243,18 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
             ("company", 5) => mouse(raw, 210.0, 28.0, true),
             ("company", 6) => mouse(raw, 210.0, 28.0, false),
             ("company", 20) => raw.events.push(Event::Text("vault.exemplo:8200".into())),
+            // The picture in docs/howto-vault-hashicorp.md, with that guide's values. Nobody is called.
+            ("howto-vault", 5) => app.ask(mao_sshclient::dialogs::Dialog::Company(Box::new(
+                mao_sshclient::dialogs::CompanyForm::new(mao_sshclient::company::Config {
+                    user: "SEU_USUARIO".into(),
+                    servers: "servidores".into(),
+                    ssh_role: "cloud".into(),
+                    ..Default::default()
+                }),
+            ))),
+            ("howto-vault", 20) => raw.events.push(Event::Text("https://seu.vault.com.br:8200".into())),
+            ("howto-vault", 30 | 33 | 36) => press(raw, Key::Tab, Modifiers::NONE),
+            ("howto-vault", 40) => raw.events.push(Event::Text("************".into())),
             ("company-wrong" | "company-in" | "company-lock", 5) => app.act(ctx, Action::Company),
             ("company-wrong", 20) => type_line(raw, "errada"),
             ("company-in" | "company-lock", 20) => type_line(raw, hashi::PASSWORD),
@@ -225,6 +282,26 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
                     "multi" => {
                         assert!(lines[..3].iter().all(|l| l == &["uptime"]), "every included terminal got it");
                         assert!(lines[3].is_empty(), "the unticked one did not");
+                    }
+                    "update" | "update-settings" => assert_eq!(app.update, State::Newer("99.0.0".into())),
+                    "update-none" => assert_eq!(app.update, State::Current),
+                    "update-failed" => assert!(matches!(app.update, State::Failed(_))),
+                    "settings" => assert_eq!(app.update, State::Unknown, "unticked, nobody is asked"),
+                    "multi-close" => {
+                        let left: Vec<_> = app.tabs.iter().map(|t| t.id).collect();
+                        assert_eq!(left, [4], "Enter closed every ended one and only them");
+                        assert!(app.tabs[0].connected() && !app.multi && app.active_id() == Some(4));
+                    }
+                    "multi-again" => {
+                        assert!(app.tabs.iter().all(|t| t.connected()));
+                        let attempts: Vec<_> = app.tabs.iter().map(|t| t.attempt).collect();
+                        assert_eq!(attempts, [2, 2, 2, 1], "R reconnected every ended one and only them");
+                    }
+                    "multi-mixed" => {
+                        assert_eq!((app.tabs.len(), app.tabs[0].attempt), (4, 1), "the ended one waits");
+                        assert!(!app.tabs[0].connected());
+                        assert!(lines[1..3].iter().all(|l| l == &["ls r"]), "typing goes on in the others");
+                        assert!(lines[3].is_empty());
                     }
                     "four" => {
                         assert_eq!(app.layout, Layout::Four);

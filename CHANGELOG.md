@@ -8,6 +8,49 @@ Every change that matters to people using the program, newest first. Each versio
 English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.43.1] — 2026-12-26
+
+### Português
+
+**Adicionado**
+- Aviso de versão nova: ao abrir, o programa pergunta ao GitHub qual é a última versão e, se houver uma mais nova, mostra
+  o botão **Atualizar**, que abre a página para baixar. Em **Ajustes → Atualizações** dá para desligar isso e para
+  verificar na hora. Nada é baixado nem instalado sozinho.
+- Passo a passo para configurar o HashiCorp Vault (`docs/howto-vault-hashicorp.md`), com a tela do programa preenchida.
+
+**Corrigido**
+- O texto copiado no programa (ao selecionar com o mouse, com Ctrl+Shift+C ou nos campos) não chegava à área de
+  transferência do sistema. Agora ele pode ser colado em qualquer lugar.
+- No MultiCast, as teclas do fim de conexão não faziam nada. Agora, quando todas as sessões marcadas terminam, Enter ou
+  Espaço fecha todas, R reconecta todas e S salva a saída de cada uma num arquivo, na pasta escolhida. Enquanto alguma
+  sessão marcada continua aberta, o que você digita vai só para ela, e as encerradas esperam.
+
+**Mudado**
+- O modo Transmitir passa a se chamar **MultiCast**.
+- No MultiCast, cada terminal tem uma borda, com mais espaço entre um e outro; a do terminal ativo é laranja.
+- O aviso de fim de conexão mostra uma tecla por linha.
+
+### English
+
+**Added**
+- New version notice: when it opens, the program asks GitHub for the latest version and, if there is a newer one, shows
+  the **Update** button, which opens the download page. **Settings → Updates** turns this off and checks on the spot.
+  Nothing is downloaded or installed on its own.
+- Step-by-step guide to setting up HashiCorp Vault (`docs/howto-vault-hashicorp.md`, in Portuguese), with the program's
+  screen filled in.
+
+**Fixed**
+- Text copied in the program (by selecting with the mouse, with Ctrl+Shift+C or in the fields) never reached the system
+  clipboard. Now it can be pasted anywhere.
+- In MultiCast, the end-of-connection keys did nothing. Now, once every checked session has ended, Enter or Space closes
+  them all, R reconnects them all and S saves the output of each one to a file, in the folder you choose. While any
+  checked session is still open, what you type goes only to it, and the ended ones wait.
+
+**Changed**
+- The Broadcast mode is now called **MultiCast**.
+- In MultiCast, each terminal has a border, with more space between them; the active terminal's is orange.
+- The end-of-connection notice shows one key per line.
+
 ## [0.42.0] — 2026-12-25
 
 ### Português
@@ -34,7 +77,7 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
   Vault no programa, com o endereço preenchido, continua com os nomes antigos; num cofre em que ele nunca foi
   configurado, os nomes novos entram sozinhos; o `VAULT.md` explica o que fazer num Vault preparado antes.
 - Os pacotes `.deb` funcionam a partir do Ubuntu 20.04 e do Debian 10 (antes, só no Ubuntu 26.04 em diante).
-- O modo de digitar em vários terminais ao mesmo tempo se chama **MultiCast**.
+- O modo de digitar em vários terminais ao mesmo tempo se chama **Transmitir**.
 - Novo aviso de fim de conexão no terminal, com as mesmas teclas: Enter ou Espaço fecha, R conecta de novo, S guarda
   a saída num arquivo.
 
@@ -66,7 +109,7 @@ English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
   up Vault in the program, with its address filled in, keeps the old names; in a vault where it was never set up, the
   new names come in on their own; `VAULT.md` explains what to do with a Vault prepared before.
 - The `.deb` packages run on Ubuntu 20.04 and Debian 10 and later (before, only Ubuntu 26.04 and later).
-- The mode for typing into several terminals at once is called **MultiCast**.
+- The mode for typing into several terminals at once is called **Broadcast**.
 - New end-of-connection notice in the terminal, with the same keys: Enter or Space closes, R connects again, S keeps
   the output in a file.
 

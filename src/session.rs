@@ -100,8 +100,11 @@ pub enum Message {
     DownloadPicked(u64, Vec<RemotePath>, PathBuf),
     KeyPicked { name: String, text: String },
     SaveOutput(u64, PathBuf),
+    /// The name and text of each terminal, and the folder for their files.
+    SaveOutputs(Vec<(String, String)>, PathBuf),
     /// From the company's Vault; the number tells an old answer from a current one.
     Company(u64, CompanyNews),
+    Update(crate::update::State),
     CaPicked(String),
     VaultPicked(PathBuf),
     VaultExport(PathBuf),

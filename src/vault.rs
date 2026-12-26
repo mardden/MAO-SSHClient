@@ -94,6 +94,8 @@ pub struct Settings {
     pub record: bool,
     /// Where; empty is the usual folder.
     pub record_folder: String,
+    /// Look for a newer version when the program opens.
+    pub check_updates: bool,
 }
 
 impl Default for Settings {
@@ -113,6 +115,7 @@ impl Default for Settings {
             lock_minutes: 0,
             record: false,
             record_folder: String::new(),
+            check_updates: true,
         }
     }
 }

@@ -13,6 +13,7 @@ use crate::session::Message;
 use crate::sftp::{self, Conflict, Overwrite, RemotePath, SftpCommand};
 use crate::ssh::{HostAnswer, HostQuestion, SecretQuestion};
 use crate::term::Input;
+use crate::update;
 use crate::theme::{self, primary, secondary, weak, ACCENT, GREEN, RED, YELLOW};
 use crate::vault::{self, AuthKind, Bookmark};
 
@@ -1052,6 +1053,36 @@ impl App {
                 }
                 ui.ctx().request_repaint();
             }
+            ui.add_space(6.0);
+            ui.strong(tr!("Atualizações", "Updates"));
+            ui.checkbox(&mut self.settings.check_updates, tr!("Procurar uma versão nova ao abrir o programa", "Look for a new version when the program opens"));
+            ui.horizontal(|ui| {
+                let idle = self.update != update::State::Checking;
+                if ui.add_enabled(idle, egui::Button::new(tr!("Verificar agora", "Check now"))).clicked() {
+                    self.actions.push(Action::CheckUpdate);
+                }
+                let this = env!("CARGO_PKG_VERSION");
+                match &self.update {
+                    update::State::Unknown => drop(ui.label(trf!("Esta é a versão {this}.", "This is version {this}."))),
+                    update::State::Checking => {
+                        ui.spinner();
+                        ui.label(tr!("Verificando…", "Checking…"));
+                    }
+                    update::State::Current => {
+                        let text = trf!("Você já tem a versão mais nova ({this}).", "You already have the newest version ({this}).");
+                        ui.label(RichText::new(text).color(GREEN));
+                    }
+                    update::State::Newer(version) => {
+                        if ui.button(trf!("{}  Baixar a versão {version}", "{}  Download version {version}", icon::DOWNLOAD_SIMPLE)).clicked() {
+                            self.actions.push(Action::GetUpdate);
+                        }
+                        ui.label(trf!("Você tem a {this}.", "You have {this}."));
+                    }
+                    update::State::Failed(why) => {
+                        ui.add(egui::Label::new(RichText::new(trf!("Não deu certo: {why}", "It didn't work: {why}")).color(RED)).wrap());
+                    }
+                }
+            });
             ui.add_space(6.0);
             let s = &mut self.settings;
             ui.strong("Terminal");
