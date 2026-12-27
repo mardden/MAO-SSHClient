@@ -77,12 +77,17 @@ pub enum Action {
     Duplicate(u64),
     SaveTab(u64),
     RenameTab(u64),
+    ColorTab(u64, Option<Color32>),
+    /// To this place in the row of tabs.
+    MoveTab(u64, usize),
     RenameSaved(u64),
     RenameActive,
     Layout(Layout),
     Multi,
     MultiAll(bool),
     MultiInvert,
+    /// Puts a session on the MultiCast screen, or takes it off; the connection goes on.
+    MultiMember(u64, bool),
     Side(Side),
     Sidebar,
     Fullscreen,
@@ -159,6 +164,8 @@ pub struct App {
     pub active: usize,
     split: egui::Vec2,
     pub multi: bool,
+    /// MultiCast is on, behind a session that was taken off its screen.
+    multi_behind: bool,
     sync_scroll: bool,
     pub side: Option<Side>,
     pub(crate) filter: String,
@@ -236,6 +243,7 @@ impl App {
             active: 0,
             split: egui::vec2(0.5, 0.5),
             multi: false,
+            multi_behind: false,
             sync_scroll: false,
             side: Some(Side::Sessions),
             filter: String::new(),
@@ -348,14 +356,13 @@ impl App {
         }
     }
 
-    /// Names a saved session everywhere: in the vault and on its open tabs.
+    /// Names a saved session: in the vault and on its open tabs, but for those with a name of their own.
     pub(crate) fn name_session(&mut self, id: u64, name: &str) {
         if let Some(b) = self.vault.as_mut().and_then(|v| v.data.bookmarks.iter_mut().find(|b| b.id == id)) {
             b.name = name.to_owned();
         }
         for t in self.tabs.iter_mut().filter(|t| t.bookmark.id == id) {
             t.bookmark.name = name.to_owned();
-            t.name = None;
         }
         self.save_vault();
     }
@@ -598,7 +605,9 @@ impl App {
         };
         let id = self.next_tab;
         self.next_tab += 1;
-        let tab = Tab::open(id, target, self.settings.scrollback, &self.runtime, &self.inbox, ctx);
+        let mut tab = Tab::open(id, target, self.settings.scrollback, &self.runtime, &self.inbox, ctx);
+        // Opened with MultiCast out of sight, it doesn't join unasked.
+        tab.in_multi = !self.multi_behind;
         self.tabs.push(tab);
         let shown = self.layout.panes();
         // In a split, a new connection takes the first empty pane.
@@ -631,6 +640,11 @@ impl App {
     }
 
     pub fn select(&mut self, id: u64) {
+        // One that was taken off the MultiCast screen shows alone, in front of it.
+        if self.multi && self.tab(id).is_some_and(|t| !t.in_multi) {
+            self.multi = false;
+            self.multi_behind = true;
+        }
         match self.panes[..self.layout.panes()].iter().position(|p| *p == Some(id)) {
             Some(pane) => self.active = pane,
             None => self.panes[self.active] = Some(id),
@@ -638,8 +652,22 @@ impl App {
         self.focus_terminal = true;
     }
 
+    /// Chosen in the tab bar: a session of the MultiCast behind brings its screen back.
+    fn select_tab(&mut self, id: u64) {
+        self.select(id);
+        self.multi_return();
+    }
+
+    fn multi_return(&mut self) {
+        if self.multi_behind && self.active_tab().is_some_and(|t| t.in_multi) {
+            self.multi_behind = false;
+            self.multi = true;
+        }
+    }
+
     fn close(&mut self, id: u64) {
         let Some(index) = self.tabs.iter().position(|t| t.id == id) else { return };
+        let was_active = self.active_id() == Some(id);
         self.tabs.remove(index);
         self.dialogs.retain(|d| d.tab() != Some(id));
         self.edits.retain(|e| e.tab != id);
@@ -650,13 +678,42 @@ impl App {
             let next = order.map(|t| t.id).find(|t| !self.panes[..shown].contains(&Some(*t)));
             self.panes[pane] = next;
         }
-        if self.multi && self.tabs.len() < 2 {
+        if self.tabs.len() < 2 || !self.tabs.iter().any(|t| t.in_multi) {
             self.multi = false;
+            self.multi_behind = false;
         }
-        // MultiCast shows every tab, also with an empty pane behind it: one must keep the keyboard.
-        if self.multi && self.active_id().is_none() {
-            self.active = self.panes[..shown].iter().position(Option::is_some).unwrap_or(self.active);
+        if was_active {
+            self.multi_return();
         }
+        self.multi_keyboard();
+        self.focus_terminal = true;
+    }
+
+    /// Only a terminal on the screen can have the keyboard: in MultiCast, one of its sessions.
+    fn multi_keyboard(&mut self) {
+        let on_screen = |id: Option<u64>| self.tabs.iter().any(|t| Some(t.id) == id && t.in_multi);
+        if !self.multi || on_screen(self.active_id()) {
+            return;
+        }
+        let pane = self.panes[..self.layout.panes()].iter().position(|p| on_screen(*p));
+        let first = self.tabs.iter().find(|t| t.in_multi).map(|t| t.id);
+        match pane {
+            Some(pane) => self.active = pane,
+            None => self.panes[self.active] = first,
+        }
+    }
+
+    fn multi_member(&mut self, id: u64, on: bool) {
+        // The last one stays: a screen without terminals is no use.
+        if !on && self.tabs.iter().filter(|t| t.in_multi).count() < 2 {
+            return;
+        }
+        if let Some(tab) = self.tab_mut(id) {
+            tab.in_multi = on;
+            tab.multi |= on;
+        }
+        self.multi_return();
+        self.multi_keyboard();
         self.focus_terminal = true;
     }
 
@@ -665,6 +722,7 @@ impl App {
         let current = self.active_id();
         self.layout = layout;
         self.multi = false;
+        self.multi_behind = false;
         self.panes = [None; 4];
         if layout == Layout::Single {
             self.panes[0] = current.or(self.tabs.first().map(|t| t.id));
@@ -687,7 +745,13 @@ impl App {
                 "MultiCast needs at least two open connections."
             ));
         } else {
+            // Those left were all taken off: start over with everyone.
+            if !self.tabs.iter().any(|t| t.in_multi) {
+                self.tabs.iter_mut().for_each(|t| t.in_multi = true);
+            }
             self.multi = true;
+            self.multi_behind = false;
+            self.multi_keyboard();
         }
         self.focus_terminal = true;
     }
@@ -798,7 +862,8 @@ impl App {
             Event::TypedPassword(password) => {
                 let ours = tab.bookmark.id == 0 || tab.bookmark.auth == AuthKind::Password;
                 if ours && tab.bookmark.company.is_none() {
-                    let name = tab.name.clone().unwrap_or_default();
+                    // The tab's name goes to the vault only with a session that isn't there yet.
+                    let name = tab.name.clone().filter(|_| tab.bookmark.id == 0).unwrap_or_default();
                     self.ask(Dialog::SavePassword(id, password, name));
                 }
             }
@@ -956,7 +1021,7 @@ impl App {
     /// To the active terminal, or to every included one in MultiCast.
     pub(crate) fn deliver(&self, input: &Input) {
         if self.multi {
-            self.tabs.iter().filter(|t| t.multi).for_each(|t| t.input(input));
+            self.tabs.iter().filter(|t| t.casts()).for_each(|t| t.input(input));
         } else if let Some(t) = self.active_tab() {
             t.input(input);
         }
@@ -964,7 +1029,7 @@ impl App {
 
     /// The ended sessions the keys are for; none while what is typed still goes to a server.
     fn ended_tabs(&self, active: u64) -> Vec<u64> {
-        let typed = self.tabs.iter().filter(|t| if self.multi { t.multi } else { t.id == active });
+        let typed = self.tabs.iter().filter(|t| if self.multi { t.casts() } else { t.id == active });
         all_ended(typed.map(|t| (t.id, matches!(t.state, State::Ended(_)))))
     }
 
@@ -1073,12 +1138,12 @@ impl App {
             }
             Action::QuickConnect => self.quick_connect(ctx),
             Action::FocusQuick => self.focus_quick = true,
-            Action::Select(id) => self.select(id),
+            Action::Select(id) => self.select_tab(id),
             Action::Step(by) => {
-                let n = self.tabs.len() as i32;
-                if let Some(i) = self.tabs.iter().position(|t| Some(t.id) == active) {
-                    let next = (i as i32 + by).rem_euclid(n) as usize;
-                    self.select(self.tabs[next].id);
+                let ids: Vec<u64> = self.tabs.iter().filter(|t| !self.multi || t.in_multi).map(|t| t.id).collect();
+                if let Some(i) = ids.iter().position(|id| Some(*id) == active) {
+                    let next = (i as i32 + by).rem_euclid(ids.len() as i32) as usize;
+                    self.select_tab(ids[next]);
                 }
             }
             Action::Close(id) => {
@@ -1123,6 +1188,19 @@ impl App {
                     self.ask(Dialog::Name(id, NameKind::Tab, name));
                 }
             }
+            Action::ColorTab(id, color) => {
+                if let Some(tab) = self.tab_mut(id) {
+                    tab.color = color;
+                }
+                self.focus_terminal = true;
+            }
+            Action::MoveTab(id, to) => {
+                if let Some(from) = self.tabs.iter().position(|t| t.id == id) {
+                    let tab = self.tabs.remove(from);
+                    self.tabs.insert(to.min(self.tabs.len()), tab);
+                }
+                self.focus_terminal = true;
+            }
             Action::RenameSaved(id) => {
                 if let Some(name) = self.vault.as_ref().and_then(|v| v.bookmark(id)).map(|b| b.name.clone()) {
                     self.ask(Dialog::Name(0, NameKind::Saved(id), name));
@@ -1135,8 +1213,9 @@ impl App {
             }
             Action::Layout(layout) => self.set_layout(layout),
             Action::Multi => self.toggle_multi(),
-            Action::MultiAll(on) => self.tabs.iter_mut().for_each(|t| t.multi = on),
-            Action::MultiInvert => self.tabs.iter_mut().for_each(|t| t.multi = !t.multi),
+            Action::MultiAll(on) => self.tabs.iter_mut().filter(|t| t.in_multi).for_each(|t| t.multi = on),
+            Action::MultiInvert => self.tabs.iter_mut().filter(|t| t.in_multi).for_each(|t| t.multi = !t.multi),
+            Action::MultiMember(id, on) => self.multi_member(id, on),
             Action::Side(side) => self.side = if self.side == Some(side) { None } else { Some(side) },
             Action::Sidebar => {
                 self.side = if self.side.is_some() { None } else { Some(Side::Sessions) }
@@ -1333,21 +1412,48 @@ impl App {
 
     fn tab_button(&mut self, ui: &mut Ui, id: u64, active: bool) {
         let shown = self.panes[..self.layout.panes()].contains(&Some(id));
-        let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) else { return };
+        let members = self.tabs.iter().filter(|t| t.in_multi).count();
+        let in_multi = self.multi;
+        let count = self.tabs.len();
+        let Some(index) = self.tabs.iter().position(|t| t.id == id) else { return };
+        let tab = &mut self.tabs[index];
         if shown {
             tab.seen = true;
         }
-        let (rect, response) = ui.allocate_exact_size(egui::vec2(168.0, 24.0), egui::Sense::click());
+        let (_, rect) = ui.allocate_space(egui::vec2(168.0, 24.0));
+        // An id that goes along when the tab changes places.
+        let response = ui.interact(rect, Id::unique(("tab", id)), egui::Sense::click_and_drag());
+        let dragged = response.dragged_by(egui::PointerButton::Primary);
+        if dragged {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            // It takes the place under the pointer.
+            if let Some(at) = response.interact_pointer_pos() {
+                let gap = ui.spacing().item_spacing.x;
+                let by = ((at.x - rect.left() + gap / 2.0) / (rect.width() + gap)).floor();
+                let to = (index as f32 + by).clamp(0.0, count as f32 - 1.0) as usize;
+                if to != index {
+                    self.actions.push(Action::MoveTab(id, to));
+                }
+            }
+            ui.scroll_to_rect(rect, None);
+        }
         response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, tab.title()));
         let visuals = ui.visuals();
         let fill = if active {
             visuals.extreme_bg_color
-        } else if response.hovered() {
+        } else if response.hovered() || dragged {
             visuals.widgets.hovered.weak_bg_fill
         } else {
             visuals.faint_bg_color
         };
-        ui.painter().rect_filled(rect, egui::CornerRadius { nw: 5, ne: 5, sw: 0, se: 0 }, fill);
+        let corners = egui::CornerRadius { nw: 5, ne: 5, sw: 0, se: 0 };
+        ui.painter().rect_filled(rect, corners, fill);
+        if let Some(color) = tab.color {
+            ui.painter().rect_filled(rect, corners, color.gamma_multiply(if active { 0.6 } else { 0.35 }));
+        }
+        if dragged {
+            ui.painter().rect_stroke(rect, corners, egui::Stroke::new(1.0, ACCENT), egui::StrokeKind::Inside);
+        }
         if active {
             let line = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 2.0));
             ui.painter().rect_filled(line, 1.0, ACCENT);
@@ -1358,11 +1464,17 @@ impl App {
             State::Ended(_) => (icon::PLUGS, RED),
         };
         let left = rect.left_center() + egui::vec2(8.0, 0.0);
+        if tab.color.is_some() {
+            // The state stays readable over any color.
+            let back = Rect::from_center_size(left + egui::vec2(7.5, 0.0), egui::vec2(20.0, 18.0));
+            ui.painter().rect_filled(back, 4.0, ui.visuals().extreme_bg_color);
+        }
         ui.painter().text(left, egui::Align2::LEFT_CENTER, mark, egui::FontId::proportional(15.0), color);
         let mut job = egui::text::LayoutJob::simple_singleline(
             tab.title(),
             egui::FontId::proportional(12.5),
-            ui.visuals().text_color(),
+            // Off the MultiCast screen in use.
+            if in_multi && !tab.in_multi { weak(ui) } else { ui.visuals().text_color() },
         );
         job.wrap = egui::text::TextWrapping::truncate_at_width(rect.width() - 54.0);
         let galley = ui.painter().layout_job(job);
@@ -1386,6 +1498,8 @@ impl App {
         let program = tab.terminal.lock().unwrap().outbox.lock().unwrap().title.clone();
         let address = [Some(tab.bookmark.address()), program].into_iter().flatten().collect::<Vec<_>>().join("\n");
         let saved = tab.bookmark.id != 0;
+        let member = tab.in_multi;
+        let color = tab.color;
         if close.clicked() || response.middle_clicked() {
             self.actions.push(Action::Close(id));
         } else if response.clicked() {
@@ -1403,12 +1517,32 @@ impl App {
             };
             item(tr!("Reconectar", "Reconnect"), Action::Reconnect(id));
             item(tr!("Duplicar", "Duplicate"), Action::Duplicate(id));
-            item(tr!("Dar um nome…", "Name it…"), Action::RenameTab(id));
+            item(tr!("Mudar o nome da aba…", "Rename the tab…"), Action::RenameTab(id));
             if !saved {
                 item(tr!("Salvar no cofre…", "Save to vault…"), Action::SaveTab(id));
             }
+            if !member {
+                item(tr!("Adicionar ao MultiCast", "Add to MultiCast"), Action::MultiMember(id, true));
+            } else if members > 1 {
+                item(tr!("Remover do MultiCast", "Remove from MultiCast"), Action::MultiMember(id, false));
+            }
             item(tr!("Fechar", "Close"), Action::Close(id));
             item(tr!("Fechar as outras", "Close the others"), Action::CloseOthers(id));
+            ui.separator();
+            ui.menu_button(tr!("Cor da aba", "Tab color"), |ui| {
+                for (c, name) in theme::tab_colors() {
+                    let r = ui.add(egui::Button::new(format!("       {name}")).selected(color == Some(c)));
+                    let sample = Rect::from_center_size(r.rect.left_center() + egui::vec2(13.0, 0.0), egui::vec2(12.0, 12.0));
+                    ui.painter().rect_filled(sample, 3.0, c);
+                    if r.clicked() {
+                        actions.push(Action::ColorTab(id, Some(c)));
+                    }
+                }
+                ui.separator();
+                if ui.add_enabled(color.is_some(), egui::Button::new(tr!("Sem cor", "No color"))).clicked() {
+                    actions.push(Action::ColorTab(id, None));
+                }
+            });
         });
         response.on_hover_text(address);
     }
@@ -1677,15 +1811,15 @@ impl App {
         let painter = ui.painter_at(rect.with_max_x(rect.right() - 26.0));
         let font = egui::FontId::proportional(12.0);
         painter.text(at, egui::Align2::LEFT_CENTER, title, font, ui.visuals().text_color());
+        color_strip(ui, rect, tab.and_then(|id| self.tab(id)).and_then(|t| t.color));
         let click = ui.interact(rect.with_max_x(rect.right() - 26.0), Id::unique(("pane-head", pane)), egui::Sense::click());
         if click.clicked() {
             self.active = pane;
             self.focus_terminal = true;
         }
         if tab.is_some() {
-            let r = Rect::from_center_size(rect.right_center() - egui::vec2(13.0, 0.0), egui::vec2(20.0, 20.0));
-            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt(("pane-out", pane)));
-            if theme::icon_button(&mut child, icon::ARROW_LINE_UP, None, tr!("Tirar deste quadro (a conexão continua aberta)", "Remove from this pane (the connection stays open)")).clicked() {
+            let tip = tr!("Tirar deste quadro (a conexão continua aberta)", "Remove from this pane (the connection stays open)");
+            if out_button(ui, rect, ("pane-out", pane), tip) {
                 self.panes[pane] = None;
                 self.active = pane;
             }
@@ -1699,7 +1833,9 @@ impl App {
         let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(head.shrink2(egui::vec2(10.0, 3.0))).id_salt("multi-bar"));
         bar.horizontal_centered(|ui| {
             ui.label(RichText::new(icon::BROADCAST).size(17.0));
-            let narrow = ui.available_width() < 700.0;
+            // With the Add button there is less room for the sentence.
+            let room = if self.tabs.iter().all(|t| t.in_multi) { 700.0 } else { 850.0 };
+            let narrow = ui.available_width() < room;
             let text = if narrow {
                 "MultiCast"
             } else {
@@ -1725,17 +1861,35 @@ impl App {
                     }
                     ui.checkbox(&mut self.sync_scroll, tr!("Rolar todos juntos", "Scroll all together"));
                 });
+                let out: Vec<_> = self.tabs.iter().filter(|t| !t.in_multi).map(|t| (t.id, t.title())).collect();
+                if !out.is_empty() {
+                    ui.menu_button(trf!("Adicionar ({}) {}", "Add ({}) {}", out.len(), icon::CARET_DOWN), |ui| {
+                        for (id, title) in &out {
+                            if ui.button(title).clicked() {
+                                self.actions.push(Action::MultiMember(*id, true));
+                            }
+                        }
+                        if out.len() > 1 {
+                            ui.separator();
+                            if ui.button(tr!("Adicionar todas", "Add all")).clicked() {
+                                self.actions.extend(out.iter().map(|(id, _)| Action::MultiMember(*id, true)));
+                            }
+                        }
+                    });
+                }
             });
         });
 
-        // The original's grid: two columns, as many rows as needed.
-        let ids: Vec<u64> = self.tabs.iter().map(|t| t.id).collect();
+        // The original's grid: two columns, as many rows as needed. One alone takes it all.
+        let ids: Vec<u64> = self.tabs.iter().filter(|t| t.in_multi).map(|t| t.id).collect();
+        let members = ids.len();
+        let columns = members.min(2) as f32;
         let rows = ids.len().div_ceil(2);
         let area = full.with_min_y(head.max.y);
         ui.painter().rect_filled(area, 0.0, ui.visuals().panel_fill);
         let area = area.shrink(GRID_GAP / 2.0);
         let gaps = GRID_GAP * (rows as f32 - 1.0);
-        let cell = egui::vec2((area.width() - GRID_GAP) / 2.0, (area.height() - gaps) / rows as f32);
+        let cell = egui::vec2((area.width() - GRID_GAP * (columns - 1.0)) / columns, (area.height() - gaps) / rows as f32);
         let active = self.active_id();
         for (i, id) in ids.into_iter().enumerate() {
             let at = egui::vec2((i % 2) as f32 * (cell.x + GRID_GAP), (i / 2) as f32 * (cell.y + GRID_GAP));
@@ -1746,10 +1900,19 @@ impl App {
             let fill = if tab.multi { ACCENT.gamma_multiply(0.3) } else { ui.visuals().faint_bg_color };
             ui.painter().rect_filled(head, 0.0, ui.visuals().panel_fill);
             ui.painter().rect_filled(head, 0.0, fill);
-            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(head.shrink2(egui::vec2(6.0, 0.0))).id_salt(("multi-head", id)));
+            color_strip(ui, head, tab.color);
+            // A long name is cut short before the button.
+            let place = Rect::from_min_max(head.min + egui::vec2(6.0, 0.0), head.max - egui::vec2(26.0, 0.0));
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(place).id_salt(("multi-head", id)));
+            child.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
             let title = RichText::new(tab.title()).size(12.5);
             let changed = child.horizontal_centered(|ui| ui.checkbox(&mut tab.multi, title).changed()).inner;
+            let tip = tr!("Remover do MultiCast (a conexão continua aberta)", "Remove from MultiCast (the connection stays open)");
+            let remove = members > 1 && out_button(ui, head, ("multi-out", id), tip);
             self.focus_terminal |= changed;
+            if remove {
+                self.actions.push(Action::MultiMember(id, false));
+            }
             self.terminal(ui, rect.with_min_y(head.max.y), id, active == Some(id));
             if self.tab(id).is_some_and(|t| !t.multi) {
                 ui.painter().rect_filled(rect.with_min_y(head.max.y), 0.0, Color32::from_black_alpha(110));
@@ -1775,7 +1938,7 @@ impl App {
             font_size: self.settings.font_size,
             copy_on_select: self.settings.copy_on_select,
             // In MultiCast every included terminal shows a live cursor.
-            focused: if self.multi { tab.multi && self.was_focused } else { focused },
+            focused: if self.multi { tab.casts() && self.was_focused } else { focused },
         };
         let out = term::view(ui, rect, widget, &tab.terminal, &options);
         if let Some((cols, rows)) = out.resized {
@@ -1820,7 +1983,7 @@ impl App {
             self.actions.push(Action::Zoom(out.zoom.signum()));
         }
         if out.scrolled != 0 && self.multi && self.sync_scroll {
-            for t in self.tabs.iter().filter(|t| t.id != id && t.multi) {
+            for t in self.tabs.iter().filter(|t| t.id != id && t.casts()) {
                 t.terminal.lock().unwrap().scroll_lines(out.scrolled);
             }
         }
@@ -2061,6 +2224,20 @@ impl eframe::App for App {
     }
 }
 
+/// At the right end of a terminal's heading, the same in a split and in MultiCast: takes it off the screen.
+fn out_button(ui: &mut Ui, head: Rect, id: impl std::hash::Hash + std::fmt::Debug, tip: &str) -> bool {
+    let place = Rect::from_center_size(head.right_center() - egui::vec2(13.0, 0.0), egui::vec2(20.0, 20.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(place).id_salt(id));
+    theme::icon_button(&mut child, icon::ARROW_LINE_UP, None, tip).clicked()
+}
+
+/// The tab's color, at the left end of its terminal's heading.
+fn color_strip(ui: &Ui, head: Rect, color: Option<Color32>) {
+    if let Some(color) = color {
+        ui.painter().rect_filled(head.with_max_x(head.left() + 5.0), 0.0, color);
+    }
+}
+
 /// These tabs (id, ended), when all of them ended. In MultiCast one that ended early waits for the
 /// others: a command typed for them has the letters and spaces that would close or reconnect it.
 fn all_ended(tabs: impl Iterator<Item = (u64, bool)>) -> Vec<u64> {
@@ -2201,7 +2378,7 @@ fn opens_in_its_own_program(path: &Path) -> bool {
     SAFE.contains(&extension.as_str())
 }
 
-fn save_png(path: &Path, picture: &egui::ColorImage) -> Result<(), String> {
+pub fn save_png(path: &Path, picture: &egui::ColorImage) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }

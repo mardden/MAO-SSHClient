@@ -11,6 +11,8 @@ use mao_sshclient::{tr, trf};
 
 #[cfg(feature = "devtools")]
 mod demo;
+#[cfg(feature = "devtools")]
+mod video;
 
 fn usage() -> &'static str {
     tr!(
@@ -110,7 +112,11 @@ fn main() {
             let mut app = App::new(&cc.egui_ctx, vault, options.screenshot);
             #[cfg(feature = "devtools")]
             if let Some(name) = &options.demo {
-                demo::prepare(&mut app, &cc.egui_ctx, name);
+                if name == "video" {
+                    video::prepare(&mut app, &cc.egui_ctx);
+                } else {
+                    demo::prepare(&mut app, &cc.egui_ctx, name);
+                }
             }
             let _ = &options.demo;
             Ok(Box::new(app))

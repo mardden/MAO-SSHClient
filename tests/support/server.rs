@@ -18,6 +18,8 @@ use russh_sftp::server::StatusReply;
 
 #[derive(Clone, Default)]
 pub struct Login {
+    /// The pretend shell speaks English, for the video in that language.
+    pub english: bool,
     pub password: Option<String>,
     pub public_key: Option<russh::keys::PublicKey>,
     /// Takes user certificates signed by this key.
@@ -116,7 +118,13 @@ impl Client {
 
     /// What the pretend shell prints for one line.
     fn answer(&self, line: &str) -> String {
+        let english = self.login.english;
         match line.trim() {
+            "ls" if english => "\x1b[1;34mprojects\x1b[0m  \x1b[1;34mphotos\x1b[0m  readme.txt  \x1b[1;32mbackup.sh\x1b[0m\r\n".into(),
+            "df -h" if english => "Filesystem      Size  Used Avail Use% Mounted on\r\n\
+                        /dev/sda1        40G   17G   21G  \x1b[33m45%\x1b[0m /\r\n\
+                        /dev/sdb1       200G  181G   19G  \x1b[31m91%\x1b[0m /data\r\n"
+                .into(),
             "" => String::new(),
             "tamanho" => {
                 let (c, r) = *self.seen.lock().unwrap().sizes.last().unwrap();
@@ -239,7 +247,8 @@ impl server::Handler for Client {
     async fn shell_request(&mut self, channel: ChannelId, session: &mut Session) -> Result<(), Self::Error> {
         self.shell = Some(channel);
         session.channel_success(channel)?;
-        let hello = format!("Bem-vindo ao servidor de teste \x1b[1m{}\x1b[0m\r\n\r\n{}", self.name, self.prompt());
+        let welcome = if self.login.english { "Welcome to the test server" } else { "Bem-vindo ao servidor de teste" };
+        let hello = format!("{welcome} \x1b[1m{}\x1b[0m\r\n\r\n{}", self.name, self.prompt());
         session.data(channel, hello.into_bytes())
     }
 

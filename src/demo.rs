@@ -3,10 +3,10 @@
 
 #[allow(dead_code)]
 #[path = "../tests/support/server.rs"]
-mod server;
+pub(crate) mod server;
 #[allow(dead_code)]
 #[path = "../tests/support/hashi.rs"]
-mod hashi;
+pub(crate) mod hashi;
 
 use std::path::PathBuf;
 
@@ -16,7 +16,7 @@ use mao_sshclient::update::State;
 use mao_sshclient::vault::{AuthKind, Bookmark, KnownHost, Vault};
 use server::{start, Login, TestServer};
 
-fn press(raw: &mut egui::RawInput, key: Key, modifiers: Modifiers) {
+pub(crate) fn press(raw: &mut egui::RawInput, key: Key, modifiers: Modifiers) {
     for pressed in [true, false] {
         raw.events.push(Event::Key { key, physical_key: None, pressed, repeat: false, modifiers });
     }
@@ -145,13 +145,58 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
             ("files", 70) => type_line(raw, "df -h"),
             ("files", 80) => raw.events.extend("coração ~ç".chars().map(|c| Event::Text(c.to_string()))),
             ("paste", 5) => open(app, 1),
-            ("columns" | "rows" | "four" | "multi" | "empty", 5) => open(app, if scene == "empty" { 1 } else { 4 }),
+            ("columns" | "rows" | "four" | "multi" | "multi-remove" | "multi-add" | "multi-out" | "multi-back" | "multi-out-close" | "empty", 5) => open(app, if scene == "empty" { 1 } else { 4 }),
             ("columns", 50) => press(raw, Key::Num2, ctrl_alt),
             ("rows", 50) => press(raw, Key::Num3, ctrl_alt),
             ("four" | "empty", 50) => press(raw, Key::Num4, ctrl_alt),
             ("multi", 50) => app.act(ctx, Action::Multi),
             ("multi", 55) => app.tabs[3].multi = false,
             ("multi", 60) => type_line(raw, "uptime"),
+            // The fourth, which has the keyboard, leaves the MultiCast screen by its button.
+            ("multi-remove" | "multi-add" | "multi-out" | "multi-back" | "multi-out-close", 48) => {
+                app.tabs[0].name = Some("Um nome de sessão comprido demais para caber inteiro no alto do seu terminal, mesmo largo".into());
+            }
+            ("multi-remove" | "multi-add" | "multi-out" | "multi-back" | "multi-out-close", 50) => app.act(ctx, Action::Multi),
+            ("multi-remove" | "multi-add" | "multi-out" | "multi-back" | "multi-out-close", 56 | 57) => mouse(raw, 1104.0, 450.0, frame == 56),
+            ("multi-remove" | "multi-add" | "multi-out" | "multi-back" | "multi-out-close", 64) => type_line(raw, "uptime"),
+            // It comes back unticked before, and gets what is typed again.
+            ("multi-add", 72) => {
+                assert!(app.multi && !app.tabs[3].in_multi, "the button took it off");
+                app.tabs[3].multi = false;
+                app.act(ctx, Action::MultiMember(4, true));
+            }
+            ("multi-add", 80) => type_line(raw, "ls"),
+            // Its tab shows it alone; MultiCast then returns with the same three.
+            ("multi-out", 72) => app.act(ctx, Action::Select(4)),
+            ("multi-out", 78) => {
+                assert!(!app.multi && app.active_id() == Some(4));
+                type_line(raw, "whoami");
+            }
+            ("multi-out", 86) => app.act(ctx, Action::Multi),
+            ("multi-out", 94) => type_line(raw, "ls"),
+            // With the mouse: the tab of the removed one, then the tab of one that stayed.
+            ("multi-back", 70 | 71) => mouse(raw, 820.0, 71.0, frame == 70),
+            ("multi-back", 76) => {
+                assert!(!app.multi && app.active_id() == Some(4), "it shows alone");
+                type_line(raw, "whoami");
+            }
+            ("multi-back", 82 | 83) => mouse(raw, 480.0, 71.0, frame == 82),
+            ("multi-back", 88) => {
+                assert!(app.multi && app.active_id() == Some(2), "MultiCast came back by the tab");
+                type_line(raw, "ls");
+            }
+            // Left by its button, it's over: the tabs don't bring it back.
+            ("multi-back", 98) => app.act(ctx, Action::Multi),
+            ("multi-back", 102) => app.act(ctx, Action::Select(3)),
+            // A session opened meanwhile stays out; closing those in front brings MultiCast back.
+            ("multi-out-close", 70) => app.act(ctx, Action::Select(4)),
+            ("multi-out-close", 74) => app.act(ctx, Action::Open(1)),
+            ("multi-out-close", 90) => {
+                assert!(!app.multi && app.active_id() == Some(5) && !app.tabs[4].in_multi);
+                app.act(ctx, Action::Close(4));
+                app.act(ctx, Action::Close(5));
+            }
+            ("multi-out-close", 96) => type_line(raw, "ls"),
             ("four", 60) => type_line(raw, "uptime"),
             // MultiCast after the end: the fourth is unticked and goes on. In "-mixed" only one ended.
             ("multi-ended" | "multi-close" | "multi-again" | "multi-mixed", 5) => open(app, 4),
@@ -213,10 +258,44 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
             ("name" | "name-ask", 40) => type_line(raw, "certa"),
             ("name", 75 | 76) => mouse(raw, 560.0, 414.0, frame == 75),
             ("name", 80) => type_line(raw, "Loja virtual"),
-            // An already saved session gets another name.
+            // The tab of a saved session gets a name of its own; the vault keeps the other.
             ("rename", 5) => open(app, 1),
             ("rename", 50) => press(raw, Key::F2, Modifiers::CTRL),
             ("rename", 60) => type_line(raw, " novo"),
+            // Named in the vault meanwhile: only the tab without a name of its own follows.
+            ("rename-saved", 5) => (0..2).for_each(|_| app.act(ctx, Action::Open(1))),
+            ("rename-saved", 50) => app.tabs[0].name = Some("Só aqui".into()),
+            ("rename-saved", 55) => app.act(ctx, Action::RenameSaved(1)),
+            ("rename-saved", 65) => type_line(raw, " novo"),
+            // Colors, and the first tab dragged to the third place, a little at a time.
+            ("tabs" | "tabs-split" | "tabs-multi", 5) => open(app, 4),
+            ("tabs" | "tabs-split" | "tabs-multi", 50) => {
+                for (id, n) in [(1, 0), (2, 3), (4, 5)] {
+                    app.act(ctx, Action::ColorTab(id, Some(mao_sshclient::theme::tab_colors()[n].0)));
+                }
+                match scene.as_str() {
+                    "tabs-split" => app.act(ctx, Action::Layout(Layout::Four)),
+                    "tabs-multi" => app.act(ctx, Action::Multi),
+                    _ => {}
+                }
+            }
+            ("tabs" | "tabs-split" | "tabs-multi", 60) => mouse(raw, 300.0, 71.0, true),
+            ("tabs" | "tabs-split" | "tabs-multi", 61..=76) => {
+                raw.events.push(Event::PointerMoved(egui::pos2(300.0 + 22.0 * (frame - 60) as f32, 73.0)));
+            }
+            ("tabs" | "tabs-split" | "tabs-multi", 78) => mouse(raw, 652.0, 73.0, false),
+            ("tabs" | "tabs-split" | "tabs-multi", 84) => type_line(raw, "uptime"),
+            // Its menu, by the right button, and a color with a click.
+            ("tab-menu" | "tab-color", 5) => open(app, 2),
+            ("tab-menu" | "tab-color", 50 | 51) => {
+                let pos = egui::pos2(300.0, 71.0);
+                let (button, pressed) = (egui::PointerButton::Secondary, frame == 50);
+                raw.events.push(Event::PointerMoved(pos));
+                raw.events.push(Event::PointerButton { pos, button, pressed, modifiers: Modifiers::NONE });
+            }
+            ("tab-menu" | "tab-color", 60 | 61) => mouse(raw, 340.0, 275.0, frame == 60),
+            ("tab-color", 70..=74) => raw.events.push(Event::PointerMoved(egui::pos2(340.0 + 45.0 * (frame - 70) as f32, 275.0))),
+            ("tab-color", 80 | 81) => mouse(raw, 520.0, 310.0, frame == 80),
             // A new session that signs in with a key picked from the vault.
             ("key" | "key-list", 5) => app.act(ctx, Action::NewSession),
             ("key" | "key-list", 20) => raw.events.push(Event::Text("Loja".into())),
@@ -283,6 +362,29 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
                         assert!(lines[..3].iter().all(|l| l == &["uptime"]), "every included terminal got it");
                         assert!(lines[3].is_empty(), "the unticked one did not");
                     }
+                    "multi-remove" => {
+                        assert!(app.multi && app.tabs[3].connected() && !app.tabs[3].in_multi);
+                        assert!(lines[..3].iter().all(|l| l == &["uptime"]), "typing goes on in the others");
+                        assert!(lines[3].is_empty(), "the removed one gets nothing");
+                    }
+                    "multi-add" => {
+                        assert!(lines[..3].iter().all(|l| l == &["uptime", "ls"]));
+                        assert_eq!(lines[3], ["ls"], "back, and only with what came after");
+                    }
+                    "multi-out" => {
+                        assert!(app.multi && !app.tabs[3].in_multi, "the same group returned");
+                        assert!(lines[..3].iter().all(|l| l == &["uptime", "ls"]));
+                        assert_eq!(lines[3], ["whoami"]);
+                    }
+                    "multi-back" => {
+                        assert!(!app.multi && app.active_id() == Some(3), "left for good");
+                        assert!(lines[..3].iter().all(|l| l == &["uptime", "ls"]));
+                        assert_eq!(lines[3], ["whoami"]);
+                    }
+                    "multi-out-close" => {
+                        assert!(app.multi && app.tabs.len() == 3);
+                        assert!(lines[..3].iter().all(|l| l == &["uptime", "ls"]));
+                    }
                     "update" | "update-settings" => assert_eq!(app.update, State::Newer("99.0.0".into())),
                     "update-none" => assert_eq!(app.update, State::Current),
                     "update-failed" => assert!(matches!(app.update, State::Failed(_))),
@@ -319,8 +421,24 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
                     }
                     "rename" => {
                         assert_eq!(app.tabs[0].title(), "Site principal novo");
+                        app.save_vault();
                         let again = Vault::open(app.vault.as_ref().unwrap().path(), "Pratica-123").unwrap();
-                        assert_eq!(again.bookmark(1).unwrap().name, "Site principal novo", "kept on disk");
+                        assert_eq!(again.bookmark(1).unwrap().name, "Site principal", "the vault didn't change");
+                        assert_eq!(app.vault.as_ref().unwrap().bookmark(1).unwrap().name, "Site principal");
+                    }
+                    "tab-color" => {
+                        assert!(app.tabs[0].color.is_some() && app.tabs[1].color.is_none(), "only the clicked tab");
+                    }
+                    "rename-saved" => {
+                        let titles: Vec<_> = app.tabs.iter().map(|t| t.title()).collect();
+                        assert_eq!(titles, ["Só aqui", "Site principal novo"]);
+                        assert_eq!(app.vault.as_ref().unwrap().bookmark(1).unwrap().name, "Site principal novo");
+                    }
+                    "tabs" | "tabs-split" | "tabs-multi" => {
+                        let order: Vec<_> = app.tabs.iter().map(|t| t.id).collect();
+                        assert_eq!(order, [2, 3, 1, 4], "the first one went to the third place");
+                        let typed = lines.iter().filter(|l| *l == &["uptime"]).count();
+                        assert_eq!(typed, if app.multi { 4 } else { 1 }, "the keyboard is still in the terminal");
                     }
                     "key" => {
                         let v = app.vault.as_ref().unwrap();

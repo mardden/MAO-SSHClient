@@ -8,6 +8,38 @@ Every change that matters to people using the program, newest first. Each versio
 English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.44.0] — 2026-12-27
+
+### Português
+
+**Adicionado**
+- MultiCast: a seta no alto de cada terminal tira a sessão da tela, sem fechar a conexão, e o botão **Adicionar** a traz
+  de volta. As duas opções também estão no menu da aba (botão direito). Uma sessão removida não recebe o que é digitado
+  no MultiCast; clicar na aba dela a mostra sozinha, e clicar na aba de uma do grupo traz o MultiCast de volta.
+- As abas mudam de ordem ao serem arrastadas. Os terminais do MultiCast seguem a mesma ordem.
+- Cor na aba, pelo menu dela. A cor também aparece no alto do terminal, no MultiCast e na tela dividida, e dura
+  enquanto a aba estiver aberta.
+- Vídeo de demonstração no README.
+
+**Mudou**
+- Mudar o nome de uma aba vale só para ela: o nome da sessão salva no cofre não muda mais. Para mudar o nome salvo, use
+  **Dar um nome…** na lista de sessões.
+
+### English
+
+**Added**
+- MultiCast: the arrow at the top of each terminal takes the session off the screen without closing the connection, and
+  the **Add** button brings it back. Both are also in the tab's menu (right-click). A removed session doesn't get what is
+  typed in MultiCast; clicking its tab shows it alone, and clicking the tab of one in the group brings MultiCast back.
+- Tabs change places when dragged. The terminals in MultiCast follow the same order.
+- Tab colors, from the tab's menu. The color also shows at the top of the terminal, in MultiCast and in the split view,
+  and lasts while the tab is open.
+- Demo video in the README.
+
+**Changed**
+- Renaming a tab is only for that tab: the name of the session saved in the vault no longer changes. To change the saved
+  name, use **Name it…** in the session list.
+
 ## [0.43.2] — 2026-12-26
 
 ### Português

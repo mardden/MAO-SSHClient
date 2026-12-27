@@ -180,6 +180,12 @@ impl CompanyForm {
         Self { known: c.ready(), c, secret: Default::default(), error: String::new() }
     }
 
+    /// The video types a made-up address; the pretend Vault has another.
+    #[cfg(feature = "devtools")]
+    pub fn point_to(&mut self, address: &str) {
+        self.c.address = address.to_owned();
+    }
+
     pub fn set_ca(&mut self, text: String) {
         match company::check_ca(&text) {
             Ok(()) => {
@@ -420,8 +426,11 @@ impl App {
                             }
                             saved.id = v.put(saved.clone());
                             if let Some(t) = self.tabs.iter_mut().find(|t| t.id == *tab) {
+                                // A new one was just saved with the tab's name; a known one keeps its own.
+                                if t.bookmark.id == 0 {
+                                    t.name = None;
+                                }
                                 t.bookmark = saved;
-                                t.name = None;
                             }
                         }
                         self.save_vault();
@@ -459,7 +468,7 @@ impl App {
             }
             Dialog::Paste(text) => {
                 let lines = text.lines().count();
-                let count = self.tabs.iter().filter(|t| t.multi && t.connected()).count();
+                let count = self.tabs.iter().filter(|t| t.casts() && t.connected()).count();
                 title(ui, icon::CLIPBOARD_TEXT, YELLOW, tr!("Colar várias linhas?", "Paste several lines?"));
                 let place = if self.multi { trf!("{count} terminais", "{count} terminals") } else { tr!("o terminal", "the terminal").into() };
                 let s = if lines == 1 { tr!("linha", "line") } else { tr!("linhas", "lines") };
@@ -480,7 +489,8 @@ impl App {
             }
             Dialog::Name(tab, kind, name) => {
                 let (heading, button) = match kind {
-                    NameKind::Tab | NameKind::Saved(_) => (tr!("Nome da sessão", "Session name"), tr!("Salvar", "Save")),
+                    NameKind::Tab => (tr!("Nome da aba", "Tab name"), tr!("Renomear", "Rename")),
+                    NameKind::Saved(_) => (tr!("Nome da sessão", "Session name"), tr!("Salvar", "Save")),
                     NameKind::Folder => (tr!("Nova pasta", "New folder"), tr!("Criar", "Create")),
                     NameKind::File => (tr!("Novo arquivo", "New file"), tr!("Criar", "Create")),
                     NameKind::Rename(_) => (tr!("Renomear", "Rename"), tr!("Renomear", "Rename")),
@@ -492,7 +502,10 @@ impl App {
                 }
                 let clean = name.trim().to_owned();
                 let is_tab = matches!(kind, NameKind::Tab | NameKind::Saved(_));
-                if is_tab {
+                if matches!(kind, NameKind::Tab) {
+                    let text = tr!("Vale só para esta aba, enquanto ela estiver aberta. O nome da sessão salva não muda. Deixe vazio para voltar a ele.", "Only for this tab, while it is open. The saved session keeps its name. Leave empty to go back to it.");
+                    ui.label(RichText::new(text).small().color(weak(ui)));
+                } else if is_tab {
                     let text = tr!("Aparece na aba e na lista de sessões. Deixe vazio para mostrar o endereço.", "Shown on the tab and in the session list. Leave empty to show the address.");
                     ui.label(RichText::new(text).small().color(weak(ui)));
                 }
@@ -504,7 +517,6 @@ impl App {
                     if primary(ui, button, good).clicked() || (enter && good) {
                         let saved = match kind {
                             NameKind::Saved(id) => Some(*id),
-                            NameKind::Tab => self.tab(*tab).filter(|t| t.bookmark.company.is_none()).map(|t| t.bookmark.id).filter(|id| *id != 0),
                             _ => None,
                         };
                         if let Some(id) = saved {
@@ -512,7 +524,7 @@ impl App {
                         } else if let Some(t) = self.tab_mut(*tab) {
                             let new = t.files.full_path(clean.as_bytes());
                             match (&kind, new) {
-                                // Not in the vault: the name lasts while the tab is open.
+                                // Never in the vault: the name lasts while the tab is open.
                                 (NameKind::Tab, _) => t.name = Some(clean).filter(|c| !c.is_empty()),
                                 (NameKind::Folder, Some(p)) => t.sftp(SftpCommand::NewFolder(p)),
                                 (NameKind::File, Some(p)) => t.sftp(SftpCommand::NewFile(p)),
@@ -846,6 +858,8 @@ impl App {
                         }
                         if let Some(t) = e.from_tab.and_then(|id| self.tab_mut(id)) {
                             t.bookmark.id = b.id;
+                            // It was saved with the name the tab had.
+                            t.name = None;
                         }
                         self.name_session(b.id, &b.name);
                         if connect {

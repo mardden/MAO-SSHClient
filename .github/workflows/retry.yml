@@ -1,0 +1,61 @@
+# GitHub lends the computers that build, and sometimes has no Mac free: after 15 minutes in the queue the
+# job ends without having run. This tries again those jobs, and only those, up to three times.
+# A test that failed or a build somebody cancelled is left alone.
+name: retry
+on:
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+permissions:
+  actions: write
+  checks: read
+concurrency:
+  group: retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Try again the jobs that got no computer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          PAUSE: '60'
+        run: |
+          # It stays until the new attempt ends: what this token starts may not wake this file again.
+          run="repos/$REPO/actions/runs/$RUN"
+          while :; do
+            read -r attempt status conclusion < <(gh api "$run" --jq '"\(.run_attempt) \(.status) \(.conclusion)"')
+            if [ "$status" != completed ]; then
+              sleep "$PAUSE"
+              continue
+            fi
+            echo "Attempt $attempt: $conclusion"
+            [ "$conclusion" != success ] || exit 0
+            if [ "$attempt" -ge 4 ]; then
+              echo "::error::No computer was free in $attempt attempts. Later, use Re-run failed jobs."
+              exit 1
+            fi
+            jobs=$(gh api "$run/jobs?per_page=100" --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .id')
+            [ -n "$jobs" ] || exit 0
+            for job in $jobs; do
+              why=$(gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message')
+              case "$why" in
+                *"not acquired by Runner"*) ;;
+                *) echo "Job $job ended for another reason: not trying again."; exit 0 ;;
+              esac
+            done
+            gh api -X POST "$run/rerun-failed-jobs" > /dev/null
+            echo "Trying again"
+            # The new attempt takes a moment to show up.
+            for _ in $(seq 30); do
+              sleep "$((PAUSE / 6))"
+              [ "$(gh api "$run" --jq .run_attempt)" = "$attempt" ] || continue 2
+            done
+            echo "::error::The new attempt did not start."
+            exit 1
+          done

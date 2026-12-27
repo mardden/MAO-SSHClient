@@ -1,4 +1,5 @@
 # Every push: tests on the three systems and builds the four packages (.exe, .deb, .rpm, Mac .zip).
+# The Mac is tested in the job that makes its package: GitHub has few Macs to lend, so only one is asked for.
 # A push to main whose version (Cargo.toml) has no release yet also publishes the release
 # v<version> with the four files, and marks that commit with the tag v<version>.
 # To publish a new release: change `version` in Cargo.toml (see CLAUDE.md) and push to main.
@@ -18,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -86,6 +87,8 @@ jobs:
         with:
           toolchain: ${{ env.RUST_VERSION }}
           targets: aarch64-apple-darwin
+      # The package is only made, and the release only published, if the tests pass here.
+      - run: cargo test --locked
       - run: sh packaging/macos/build-app.sh dist
       - run: python3 -I tools/check_mac_signature.py dist/*.zip
       - uses: actions/upload-artifact@v4

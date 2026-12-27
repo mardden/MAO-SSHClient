@@ -124,12 +124,17 @@ pub struct Tab {
     pub id: u64,
     pub attempt: u64,
     pub bookmark: Bookmark,
+    /// Given to this tab only; the saved session keeps its own.
     pub name: Option<String>,
+    /// Chosen for this tab, while it's open.
+    pub color: Option<egui::Color32>,
     pub terminal: Arc<Mutex<Terminal>>,
     commands: mpsc::UnboundedSender<Command>,
     pub state: State,
     pub files: Files,
-    /// Takes part in MultiCast.
+    /// Has a place on the MultiCast screen.
+    pub in_multi: bool,
+    /// Ticked there: gets what is typed. See `casts`.
     pub multi: bool,
     /// The person already saw this tab's latest state.
     pub seen: bool,
@@ -151,16 +156,23 @@ impl Tab {
             attempt: 0,
             bookmark: target.bookmark.clone(),
             name: None,
+            color: None,
             terminal: Arc::new(Mutex::new(Terminal::new(80, 24, scrollback))),
             commands: mpsc::unbounded_channel().0,
             state: State::Ended(None),
             files: Files::default(),
+            in_multi: true,
             multi: true,
             seen: true,
             kex: None,
         };
         tab.connect(target, runtime, inbox, ctx);
         tab
+    }
+
+    /// Gets what is typed in MultiCast. One taken off its screen never does, ticked or not.
+    pub fn casts(&self) -> bool {
+        self.in_multi && self.multi
     }
 
     /// Starts (or restarts) the connection, keeping what is already on the screen.

@@ -9,6 +9,20 @@ pub const YELLOW: Color32 = Color32::from_rgb(214, 168, 40);
 pub const BLUE: Color32 = Color32::from_rgb(38, 150, 200);
 pub const PURPLE: Color32 = Color32::from_rgb(170, 110, 220);
 
+/// The colors a tab can have, with their names.
+pub fn tab_colors() -> [(Color32, &'static str); 8] {
+    [
+        (RED, tr!("Vermelho", "Red")),
+        (Color32::from_rgb(240, 130, 40), tr!("Laranja", "Orange")),
+        (YELLOW, tr!("Amarelo", "Yellow")),
+        (GREEN, tr!("Verde", "Green")),
+        (BLUE, tr!("Azul", "Blue")),
+        (PURPLE, tr!("Roxo", "Purple")),
+        (Color32::from_rgb(235, 105, 170), tr!("Rosa", "Pink")),
+        (Color32::from_rgb(145, 145, 145), tr!("Cinza", "Gray")),
+    ]
+}
+
 pub fn fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     // The system's own interface font when it's where it usually is; the built-in one otherwise.

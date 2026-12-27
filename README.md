@@ -9,6 +9,8 @@
 Cliente SSH com navegador de arquivos (SFTP), tela dividida, MultiCast (digitar em vários terminais ao mesmo tempo) e um cofre criptografado para as conexões.
 Funciona no Windows, no Linux e no Mac, em português do Brasil e em inglês dos EUA.
 
+![Vídeo do programa em uso: cofre, HashiCorp Vault, tela dividida, MultiCast, abas, arquivos e bloqueio, com servidores fictícios](docs/img/demo-pt-BR.webp)
+
 ### Instalar
 
 Os pacotes prontos de cada versão ficam na [página de releases](https://github.com/mardden/MAO-SSHClient/releases) do projeto no GitHub.
@@ -41,6 +43,10 @@ idioma, use **Ajustes → Idioma**; a escolha vale para este computador e a tela
 - `--vault <arquivo>` abre um cofre em outro lugar (um pen drive, por exemplo).
 - `--screenshot <imagem.png>` abre a janela, salva uma imagem dela e fecha.
 - `--lang pt-BR|en-US` escolhe o idioma só desta vez.
+
+No **MultiCast**, a seta no alto de cada terminal tira a sessão da tela, e **Adicionar** a traz de volta; a conexão
+continua aberta. Arraste uma **aba** para mudar a ordem; com o botão direito nela, dá para escolher uma cor e mudar o
+nome. O nome vale só para aquela aba: o da sessão salva no cofre não muda.
 
 O cofre é um único arquivo; **Ajustes** mostra onde ele está. Copie-o para levar as conexões a outro computador.
 Sem a senha mestra não há como abri-lo.
@@ -94,7 +100,8 @@ As receitas do Linux precisam do que o começo de `packaging/linux/build-program
 No GitHub, a receita `.github/workflows/build.yml` roda a cada envio (push): testa nos três sistemas e gera os quatro
 pacotes, que ficam na página da execução. Quando o envio é para `main` e a versão do `Cargo.toml` ainda não tem
 release, ela também publica o release `v<versão>` com os quatro arquivos e marca o envio com essa versão. Para lançar
-uma versão nova, mude `version` no `Cargo.toml`, registre as mudanças no `CHANGELOG.md` e envie para `main`.
+uma versão nova, mude `version` no `Cargo.toml`, registre as mudanças no `CHANGELOG.md` e envie para `main`. Se o
+GitHub não tiver um Mac livre a tempo, a receita `retry.yml` tenta de novo sozinha, até três vezes.
 
 ### Testar
 
@@ -107,6 +114,8 @@ No Linux, `tools/real-vault.sh` testa o acesso assinado com um HashiCorp Vault e
 
 SSH client with a file browser (SFTP), split view, MultiCast (typing into several terminals at once) and an encrypted vault for your connections.
 Runs on Windows, Linux and Mac, in Brazilian Portuguese and US English.
+
+![Video of the program in use: vault, HashiCorp Vault, split view, MultiCast, tabs, files and locking, with made-up servers](docs/img/demo-en-US.webp)
 
 ### Install
 
@@ -139,6 +148,10 @@ use **Settings → Language**; the choice applies to this computer and the scree
 - `--vault <file>` opens a vault somewhere else (a USB drive, for example).
 - `--screenshot <picture.png>` opens the window, saves a picture of it and closes.
 - `--lang pt-BR|en-US` picks the language just this once.
+
+In **MultiCast**, the arrow at the top of each terminal takes the session off the screen, and **Add** brings it back; the
+connection stays open. Drag a **tab** to change the order; right-click it to pick a color and rename it. The name is only
+for that tab: the one saved in the vault doesn't change.
 
 The vault is a single file; **Settings** shows where it is. Copy it to take your connections to another computer.
 Without the master password there is no way to open it.
@@ -189,7 +202,8 @@ The Linux scripts need what the top of `packaging/linux/build-program.sh` lists.
 On GitHub, `.github/workflows/build.yml` runs on every push: it tests on the three systems and builds the four
 packages, which stay on the run's page. When the push is to `main` and the version in `Cargo.toml` has no release yet,
 it also publishes the release `v<version>` with the four files and tags the commit with that version. To ship a new
-version, change `version` in `Cargo.toml`, record the changes in `CHANGELOG.md` and push to `main`.
+version, change `version` in `Cargo.toml`, record the changes in `CHANGELOG.md` and push to `main`. If GitHub has no
+Mac free in time, `retry.yml` tries again by itself, up to three times.
 
 ### Test
 

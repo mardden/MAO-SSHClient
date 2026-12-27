@@ -27,6 +27,7 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 | `src/theme.rs` | cores, fontes e componentes comuns |
 | `src/i18n.rs` | os dois idiomas: escolha, idioma do sistema, `tr!` e `trf!` |
 | `src/demo.rs` | só com `--features devtools`: cenas com servidores de teste |
+| `src/video.rs` | só com `--features devtools`: o roteiro do vídeo do README (`tools/demo_video.py` o grava) |
 | `tests/` | testes de conexão; `tests/support/` tem um servidor SSH/SFTP e um Vault de mentira |
 | `docs/` | passo a passo do Vault, em português; a imagem dele vem da cena `howto-vault` |
 | `packaging/` | receitas dos pacotes de Windows, Ubuntu e Mac |
@@ -41,6 +42,9 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 - `--screenshot` abre a janela sem tomar o foco, salva a imagem e fecha. Mantenha funcionando: é a forma de ver a tela.
 - Cenas prontas: `cargo build --features devtools` e `sh tools/shots.sh four multi files transfer`; as fotos vão para
   `shots/` e a lista de cenas está em `src/demo.rs`. Depois rode `cargo build` de novo, para o programa ficar sem `--demo`.
+- `python3 tools/demo_video.py pt-BR` e `… en-US` (depois de compilar com `devtools`; precisa do Pillow) refazem os
+  vídeos do README, `docs/img/demo-<idioma>.webp`. Refaça os dois quando a tela mudar e confira que nada da pessoa
+  aparece neles: o repositório é público.
 - `sh tools/pack.sh` (Linux) roda todos os testes e cria os pacotes do Ubuntu/Debian (.deb), Red Hat/Fedora (.rpm),
   Windows e Mac em `dist/`.
 - `sh packaging/windows/build-exe.sh` cria o programa final do Windows em `dist/`: no Windows (Git Bash) com as
@@ -85,6 +89,11 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
   pronta, crie os pacotes de todos com `sh tools/pack.sh`.
 - Fim de sessão: Enter ou Espaço fecha, R reconecta, S salva a saída. No MultiCast, as teclas valem para todas as
   sessões marcadas, quando todas terminaram; enquanto uma continua aberta, a digitação vai só para ela.
+- Uma sessão removida do MultiCast (`Tab::in_multi`) nunca recebe o que é digitado nele, marcada ou não. O terminal com o
+  teclado é sempre um dos que estão na tela.
+- O nome e a cor dados a uma aba valem só para ela, enquanto estiver aberta; o nome no cofre só muda pela lista de sessões.
+- No GitHub, o Mac é testado no mesmo trabalho que monta o pacote dele, para pedir um computador só (há poucos). Quando
+  nenhum fica livre, `.github/workflows/retry.yml` tenta de novo; nunca quando um teste falhou de verdade.
 - Testes e cenas usam só servidores deste computador, nunca endereços reais. Não abra o cofre da pessoa em testes:
   use `--vault <arquivo>`.
 - Textos da tela em português do Brasil e inglês dos EUA, lado a lado com `tr!("pt", "en")` ou
