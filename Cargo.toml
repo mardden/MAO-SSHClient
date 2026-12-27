@@ -1,6 +1,6 @@
 [package]
 name = "mao-sshclient"
-version = "0.44.0"
+version = "0.45.0"
 edition = "2021"
 description = "SSH client with file browser, split view, MultiCast and an encrypted vault"
 license = "MIT"
@@ -62,6 +62,8 @@ eframe = { version = "0.38.1", default-features = false, features = ["clipboard"
 egui-phosphor = "0.15.0"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 open = "5.4.5"
+# What alacritty_terminal waits with, in src/local.rs.
+polling = "3.8.0"
 rand = "0.10.5"
 rfd = "0.18.0"
 russh = { version = "0.67.1", default-features = false, features = [

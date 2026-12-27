@@ -4,6 +4,8 @@ pub mod i18n;
 pub mod app;
 pub mod company;
 pub mod dialogs;
+pub mod local;
+pub mod localfs;
 pub mod record;
 pub mod session;
 pub mod sftp;

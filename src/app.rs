@@ -18,7 +18,7 @@ use crate::term::{self, Input, ViewOptions};
 use crate::theme::{self, ribbon_button, weak, ACCENT, BLUE, GREEN, PURPLE, RED, YELLOW};
 use crate::record::{self, Plan};
 use crate::update;
-use crate::vault::{self, AuthKind, Bookmark, Settings, Vault, VaultError};
+use crate::vault::{self, AuthKind, Bookmark, Kind, Settings, Vault, VaultError};
 
 /// The original's splitter thickness.
 const SPLITTER: f32 = 4.0;
@@ -583,6 +583,13 @@ impl App {
         }
         let jump = match bookmark.jump.and_then(|id| vault.bookmark(id)) {
             Some(_) if depth >= 5 => return Err(tr!("Os servidores de salto formam um círculo.", "The jump hosts form a loop.").into()),
+            Some(b) if b.kind != Kind::Ssh => {
+                return Err(trf!(
+                    "O servidor de salto “{}” não é mais uma sessão SSH. Escolha outro ao editar a sessão.",
+                    "The jump host “{}” is no longer an SSH session. Choose another one by editing the session.",
+                    b.title()
+                ))
+            }
             Some(b) => Some(Box::new(self.target(b.clone(), depth + 1)?)),
             None => None,
         };
@@ -1554,6 +1561,7 @@ impl App {
                 None => (icon::CIRCLE, weak(ui), tr!("Nenhuma conexão aberta", "No open connection").to_owned()),
                 Some(t) => match &t.state {
                     State::Connecting(s) => (icon::CIRCLE_NOTCH, YELLOW, s.clone()),
+                    State::Connected if t.bookmark.kind != Kind::Ssh => (icon::CHECK_CIRCLE, GREEN, t.bookmark.address()),
                     State::Connected => {
                         let address = t.bookmark.address();
                         let text = match t.kex.as_deref() {

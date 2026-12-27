@@ -193,6 +193,8 @@ pub fn local_name(remote: &RemotePath) -> Result<String> {
 
 struct Context {
     sftp: SftpSession,
+    /// The files are of this computer: what is sent may be the very file it would replace.
+    here: bool,
     emit: Emit,
     slots: Semaphore,
 }
@@ -200,10 +202,11 @@ struct Context {
 pub async fn serve(
     sftp: SftpSession,
     start: String,
+    here: bool,
     mut commands: mpsc::UnboundedReceiver<SftpCommand>,
     emit: Emit,
 ) {
-    let cx = Arc::new(Context { sftp, emit, slots: Semaphore::new(PARALLEL_TRANSFERS) });
+    let cx = Arc::new(Context { sftp, here, emit, slots: Semaphore::new(PARALLEL_TRANSFERS) });
     let mut jobs = tokio::task::JoinSet::new();
     let first = if start.trim().is_empty() { "." } else { start.trim() };
     let mut opened = cx.list(SftpString::from(first)).await;
@@ -269,7 +272,12 @@ impl Context {
                     modified: meta.mtime,
                     owner: meta.uid.map(|v| v.to_string()).unwrap_or_default(),
                     group: meta.gid.map(|v| v.to_string()).unwrap_or_default(),
-                    access: meta.permissions().to_string(),
+                    // Not every place tells who may do what.
+                    access: if meta.uid.is_none() && meta.permissions.unwrap_or(0) & 0o7777 == 0 {
+                        String::new()
+                    } else {
+                        meta.permissions().to_string()
+                    },
                 }
             })
             .filter(|e| e.name != "." && e.name != "..")
@@ -581,7 +589,24 @@ impl Context {
                 t.total.fetch_sub(size, Ordering::Relaxed);
                 continue;
             }
-            if let Err(e) = self.send_file(&local, &remote, keep_dates, t).await {
+            // Writing empties the file first: over itself, it would be lost. A copy goes instead.
+            let copy = std::env::temp_dir().join(format!("mao-sshclient-{:032x}", rand::random::<u128>()));
+            let staged = self.here && exists;
+            let sent = async {
+                if staged {
+                    tokio::fs::copy(&local, &copy).await?;
+                    if keep_dates {
+                        let when = tokio::fs::metadata(&local).await?.modified()?;
+                        std::fs::OpenOptions::new().write(true).open(&copy).and_then(|f| f.set_modified(when)).ok();
+                    }
+                }
+                self.send_file(if staged { &copy } else { &local }, &remote, keep_dates, t).await
+            }
+            .await;
+            if staged {
+                tokio::fs::remove_file(&copy).await.ok();
+            }
+            if let Err(e) = sent {
                 if !exists {
                     self.sftp.remove_file(remote.clone()).await.ok();
                 }

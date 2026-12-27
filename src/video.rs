@@ -132,7 +132,18 @@ fn screenplay(prepare: Deed, vault: String) -> Script {
     ] {
         s.click(Part::Ribbon, tr!("Nova sessão", "New session")).wait(3);
         // From field to field with Tab, over the ones that stay as they are. The second goes faster.
-        for (tabs, text) in [(0, name), (1, host), (2, "ana"), (4, "senha-secreta"), (2, folder)] {
+        s.wait(1).write(name, if n == 1 { 1 } else { 2 }).wait(3 - n);
+        if n == 1 {
+            // The pointer shows where; the keys do it, so the field after them is one Tab away.
+            s.caption(tr!("Tipos de sessão: SSH, WSL no Windows, Terminal no Linux e no Mac", "Session types: SSH, WSL on Windows, Terminal on Linux and Mac"));
+            s.go(Part::Center, "Terminal").key(Key::Tab).key(Key::Tab).key(Key::Space).wait(30);
+            s.go(Part::Center, "SSH").key(Key::ArrowLeft).key(Key::Space).wait(8);
+            s.key(Key::Tab);
+            s.caption(tr!("Cadastre os seus servidores no cofre", "Add your servers to the vault"));
+        } else {
+            s.key(Key::Tab).key(Key::Tab);
+        }
+        for (tabs, text) in [(1, host), (2, "ana"), (4, "senha-secreta"), (2, folder)] {
             (0..tabs).for_each(|_| _ = s.key(Key::Tab));
             s.wait(1).write(text, if n == 1 && text.len() <= 14 { 1 } else { 2 }).wait(3 - n);
         }

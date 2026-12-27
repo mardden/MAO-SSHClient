@@ -7,6 +7,7 @@
 ## Português (Brasil)
 
 Cliente SSH com navegador de arquivos (SFTP), tela dividida, MultiCast (digitar em vários terminais ao mesmo tempo) e um cofre criptografado para as conexões.
+Também abre o WSL (no Windows) e o terminal do próprio computador (no Linux e no Mac), com os arquivos ao lado.
 Funciona no Windows, no Linux e no Mac, em português do Brasil e em inglês dos EUA.
 
 ![Vídeo do programa em uso: cofre, HashiCorp Vault, tela dividida, MultiCast, abas, arquivos e bloqueio, com servidores fictícios](docs/img/demo-pt-BR.webp)
@@ -43,6 +44,19 @@ idioma, use **Ajustes → Idioma**; a escolha vale para este computador e a tela
 - `--vault <arquivo>` abre um cofre em outro lugar (um pen drive, por exemplo).
 - `--screenshot <imagem.png>` abre a janela, salva uma imagem dela e fecha.
 - `--lang pt-BR|en-US` escolhe o idioma só desta vez.
+
+Em **Nova sessão**, o **Tipo** diz o que a sessão abre:
+
+| Tipo | Onde aparece | O que abre |
+|---|---|---|
+| **SSH** | Windows, Linux e Mac | um servidor |
+| **WSL** | Windows | um Linux instalado no WSL; dá para escolher qual, e com que usuário |
+| **Terminal** | Linux e Mac | o terminal deste computador, na pasta pessoal |
+
+WSL e Terminal não pedem servidor nem senha, e usam as mesmas abas, tela dividida, MultiCast e navegador de arquivos.
+Nesses dois, os arquivos são os do seu computador: o que for apagado não vai para a lixeira. No WSL, o navegador usa o
+usuário padrão do Linux e não mostra dono nem permissões. Uma sessão levada para um sistema que não tem aquele tipo
+continua na lista, mas não abre.
 
 No **MultiCast**, a seta no alto de cada terminal tira a sessão da tela, e **Adicionar** a traz de volta; a conexão
 continua aberta. Arraste uma **aba** para mudar a ordem; com o botão direito nela, dá para escolher uma cor e mudar o
@@ -113,6 +127,7 @@ No Linux, `tools/real-vault.sh` testa o acesso assinado com um HashiCorp Vault e
 ## English (US)
 
 SSH client with a file browser (SFTP), split view, MultiCast (typing into several terminals at once) and an encrypted vault for your connections.
+It also opens the WSL (on Windows) and the computer's own terminal (on Linux and Mac), with the files beside it.
 Runs on Windows, Linux and Mac, in Brazilian Portuguese and US English.
 
 ![Video of the program in use: vault, HashiCorp Vault, split view, MultiCast, tabs, files and locking, with made-up servers](docs/img/demo-en-US.webp)
@@ -148,6 +163,19 @@ use **Settings → Language**; the choice applies to this computer and the scree
 - `--vault <file>` opens a vault somewhere else (a USB drive, for example).
 - `--screenshot <picture.png>` opens the window, saves a picture of it and closes.
 - `--lang pt-BR|en-US` picks the language just this once.
+
+In **New session**, the **Type** says what the session opens:
+
+| Type | Where it shows | What it opens |
+|---|---|---|
+| **SSH** | Windows, Linux and Mac | a server |
+| **WSL** | Windows | a Linux installed in the WSL; you can choose which one, and which user |
+| **Terminal** | Linux and Mac | this computer's own terminal, in the home folder |
+
+WSL and Terminal ask for no server or password, and use the same tabs, split view, MultiCast and file browser. In these
+two, the files are your computer's own: what you delete doesn't go to the trash. In the WSL, the browser uses the
+Linux's default user and shows no owner or permissions. A session taken to a system without that type stays in the
+list, but doesn't open.
 
 In **MultiCast**, the arrow at the top of each terminal takes the session off the screen, and **Add** brings it back; the
 connection stays open. Drag a **tab** to change the order; right-click it to pick a color and rename it. The name is only

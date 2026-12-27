@@ -1,6 +1,7 @@
 //! Every question the program asks. One shows at a time; the others wait in line.
 
 use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
 
 use eframe::egui::{self, Id, Key, RichText, TextEdit, Ui};
 use egui_phosphor::regular as icon;
@@ -15,7 +16,7 @@ use crate::ssh::{HostAnswer, HostQuestion, SecretQuestion};
 use crate::term::Input;
 use crate::update;
 use crate::theme::{self, primary, secondary, weak, ACCENT, GREEN, RED, YELLOW};
-use crate::vault::{self, AuthKind, Bookmark};
+use crate::vault::{self, AuthKind, Bookmark, Kind};
 
 pub enum NameKind {
     Tab,
@@ -97,11 +98,13 @@ pub struct Editor {
     port: String,
     error: String,
     show_password: bool,
+    /// The Linux systems of the WSL, once asked for and once known.
+    distros: Option<Arc<OnceLock<Vec<String>>>>,
 }
 
 impl Editor {
     pub fn new(b: Bookmark) -> Self {
-        Self { port: b.port.to_string(), b, from_tab: None, error: String::new(), show_password: false }
+        Self { port: b.port.to_string(), b, from_tab: None, error: String::new(), show_password: false, distros: None }
     }
 
     pub fn from_tab(tab: u64, b: Bookmark) -> Self {
@@ -132,6 +135,20 @@ impl Editor {
         b.name = b.name.trim().to_owned();
         b.user = b.user.trim().to_owned();
         b.folder = b.folder.split('/').map(str::trim).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("/");
+        if b.kind != Kind::Ssh {
+            if b.user.starts_with('-') || b.user.contains(char::is_whitespace) {
+                return Err(tr!("O usuário não pode ter espaços nem começar com “-”.", "The user can't contain spaces or start with “-”.").into());
+            }
+            // Nothing of a server stays hidden in the vault after the type changes.
+            let user = if b.kind == Kind::Wsl { b.user } else { String::new() };
+            let distro = if b.kind == Kind::Wsl { b.distro } else { String::new() };
+            let (command, remote_dir) = (b.command.trim().to_owned(), b.remote_dir.trim().to_owned());
+            return Ok(Bookmark {
+                id: b.id, kind: b.kind, name: b.name, folder: b.folder, notes: b.notes, port: 22, user, distro, command, remote_dir,
+                ..Default::default()
+            });
+        }
+        b.distro.clear();
         if b.host.is_empty() {
             return Err(tr!("Preencha o servidor: um nome ou endereço IP.", "Fill in the server: a name or IP address.").into());
         }
@@ -230,7 +247,9 @@ enum Folder {
 /// Buttons on the right, the main one last on the left of the group as each system expects.
 fn buttons(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     ui.add_space(8.0);
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add);
+    // One row high: with the rest of the height, a dialog could never get shorter again.
+    let row = egui::vec2(ui.available_width(), 28.0);
+    ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), add);
 }
 
 impl App {
@@ -687,14 +706,14 @@ impl App {
     fn editor(&mut self, ui: &mut Ui, e: &mut Editor, fresh: bool) -> Then {
         ui.set_width(480.0);
         let mut then = Then::Stay;
-        title(ui, icon::PLUGS_CONNECTED, ACCENT, if e.b.id == 0 { tr!("Nova sessão SSH", "New SSH session") } else { tr!("Editar a sessão", "Edit session") });
+        title(ui, icon::PLUGS_CONNECTED, ACCENT, if e.b.id == 0 { tr!("Nova sessão", "New session") } else { tr!("Editar a sessão", "Edit session") });
         let (folders, others) = match &self.vault {
             Some(v) => {
                 let mut f: Vec<String> = v.data.bookmarks.iter().map(|b| b.folder.clone()).filter(|f| !f.is_empty()).collect();
                 f.sort();
                 f.dedup();
                 let o: Vec<(u64, String)> =
-                    v.data.bookmarks.iter().filter(|b| b.id != e.b.id).map(|b| (b.id, b.title())).collect();
+                    v.data.bookmarks.iter().filter(|b| b.id != e.b.id && b.kind == Kind::Ssh).map(|b| (b.id, b.title())).collect();
                 (f, o)
             }
             None => Default::default(),
@@ -707,96 +726,24 @@ impl App {
                 r.request_focus();
             }
             ui.end_row();
-            ui.label(tr!("Servidor *", "Server *"));
+            ui.label(tr!("Tipo", "Type"));
             ui.horizontal(|ui| {
-                ui.add(TextEdit::singleline(&mut e.b.host).hint_text(tr!("endereço ou IP", "address or IP")).desired_width(210.0));
-                ui.label(tr!("Porta", "Port"));
-                ui.add(TextEdit::singleline(&mut e.port).desired_width(58.0));
+                let mut kinds = vec![Kind::Ssh, Kind::local()];
+                // One saved on another system keeps its type here.
+                if !kinds.contains(&e.b.kind) {
+                    kinds.push(e.b.kind);
+                }
+                for kind in kinds {
+                    if ui.radio_value(&mut e.b.kind, kind, kind.label()).changed() {
+                        e.error.clear();
+                    }
+                }
             });
             ui.end_row();
-            ui.label(tr!("Usuário", "User"));
-            ui.add(TextEdit::singleline(&mut e.b.user).hint_text(tr!("se vazio, pergunta ao conectar", "if empty, asks when connecting")).desired_width(wide));
-            ui.end_row();
-            ui.label(tr!("Entrar com", "Sign in with"));
-            ui.horizontal(|ui| {
-                ui.radio_value(&mut e.b.auth, AuthKind::Password, tr!("Senha", "Password"));
-                ui.radio_value(&mut e.b.auth, AuthKind::Key, tr!("Chave privada", "Private key"));
-                ui.radio_value(&mut e.b.auth, AuthKind::Ask, tr!("Perguntar sempre", "Always ask"));
-            });
-            ui.end_row();
-            match e.b.auth {
-                AuthKind::Password => {
-                    ui.label(tr!("Senha", "Password"));
-                    ui.horizontal(|ui| {
-                        let edit = TextEdit::singleline(&mut e.b.password)
-                            .password(!e.show_password)
-                            .hint_text(tr!("se vazia, pergunta ao conectar", "if empty, asks when connecting"))
-                            .desired_width(wide - 32.0);
-                        ui.add(edit);
-                        let eye = if e.show_password { icon::EYE_SLASH } else { icon::EYE };
-                        if theme::icon_button(ui, eye, None, tr!("Mostrar a senha", "Show the password")).clicked() {
-                            e.show_password = !e.show_password;
-                        }
-                    });
-                    ui.end_row();
-                }
-                AuthKind::Key => {
-                    ui.label(tr!("Chave", "Key"));
-                    ui.horizontal(|ui| {
-                        // From the vault, called by its session's name, or from a file.
-                        let keys = self.vault.as_ref().map(|v| v.keys()).unwrap_or_default();
-                        let current = if e.b.key_text.is_empty() {
-                            tr!("Escolher do cofre", "Choose from the vault").to_owned()
-                        } else {
-                            let known = self.vault.as_ref().and_then(|v| v.key_name(&e.b.key_text));
-                            known.unwrap_or_else(|| e.b.key_name.clone())
-                        };
-                        let mut chosen = None;
-                        egui::ComboBox::from_id_salt("key").width(170.0).truncate().selected_text(&current).show_ui(ui, |ui| {
-                            if keys.is_empty() {
-                                ui.label(RichText::new(tr!("Nenhuma chave no cofre ainda", "No keys in the vault yet")).color(weak(ui)));
-                            }
-                            for (id, name) in keys {
-                                if ui.selectable_label(name == current, format!("{}  {name}", icon::KEY)).clicked() {
-                                    chosen = Some(id);
-                                }
-                            }
-                        });
-                        if let Some(from) = chosen.and_then(|id| self.vault.as_ref()?.bookmark(id)) {
-                            e.b.key_text = from.key_text.clone();
-                            e.b.key_name = from.key_name.clone();
-                            e.b.passphrase = from.passphrase.clone();
-                            e.error.clear();
-                        }
-                        if ui.button(format!("{}  {}", icon::FILE, tr!("Usar arquivo…", "Use a file…"))).clicked() {
-                            let file = rfd::AsyncFileDialog::new().set_title(tr!("Arquivo da chave privada", "Private key file")).pick_file();
-                            self.pick(ui.ctx(), async move {
-                                let file = file.await?;
-                                let name = file.file_name();
-                                let size = std::fs::metadata(file.path()).map(|m| m.len()).unwrap_or(0);
-                                if size > 256 * 1024 {
-                                    return Some(Message::Error(tr!("Esse arquivo é grande demais para ser uma chave.", "This file is too big to be a key.").into()));
-                                }
-                                Some(match std::fs::read_to_string(file.path()) {
-                                    Ok(text) => Message::KeyPicked { name, text },
-                                    Err(_) => Message::Error(tr!("Esse arquivo não parece ser uma chave privada.", "This file doesn't look like a private key.").into()),
-                                })
-                            });
-                        }
-                        if !e.b.key_text.is_empty() {
-                            ui.label(RichText::new(icon::CHECK_CIRCLE).color(GREEN));
-                        }
-                    });
-                    ui.end_row();
-                    ui.label(tr!("Frase da chave", "Passphrase"));
-                    let edit = TextEdit::singleline(&mut e.b.passphrase)
-                        .password(true)
-                        .hint_text(tr!("só se a chave tiver uma", "only if the key has one"))
-                        .desired_width(wide);
-                    ui.add(edit);
-                    ui.end_row();
-                }
-                AuthKind::Ask => {}
+            match e.b.kind {
+                Kind::Ssh => self.server_fields(ui, e, wide),
+                Kind::Wsl => wsl_fields(ui, e, wide),
+                Kind::Terminal => {}
             }
             ui.label(tr!("Pasta", "Folder"));
             ui.horizontal(|ui| {
@@ -820,20 +767,23 @@ impl App {
             .default_open(e.b.jump.is_some() || !e.b.command.is_empty())
             .show(ui, |ui| {
             egui::Grid::new("editor-more").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-                ui.label(tr!("Servidor de salto", "Jump host"));
-                let current = others.iter().find(|o| Some(o.0) == e.b.jump).map_or(tr!("nenhum", "none"), |o| o.1.as_str());
-                egui::ComboBox::from_id_salt("jump").width(300.0).selected_text(current).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut e.b.jump, None, tr!("nenhum", "none"));
-                    for (id, name) in &others {
-                        ui.selectable_value(&mut e.b.jump, Some(*id), name);
-                    }
-                });
-                ui.end_row();
+                let ssh = e.b.kind == Kind::Ssh;
+                if ssh {
+                    ui.label(tr!("Servidor de salto", "Jump host"));
+                    let current = others.iter().find(|o| Some(o.0) == e.b.jump).map_or(tr!("nenhum", "none"), |o| o.1.as_str());
+                    egui::ComboBox::from_id_salt("jump").width(300.0).selected_text(current).show_ui(ui, |ui| {
+                        ui.selectable_value(&mut e.b.jump, None, tr!("nenhum", "none"));
+                        for (id, name) in &others {
+                            ui.selectable_value(&mut e.b.jump, Some(*id), name);
+                        }
+                    });
+                    ui.end_row();
+                }
                 ui.label(tr!("Ao entrar, executar", "Run on sign-in"));
                 ui.add(TextEdit::singleline(&mut e.b.command).hint_text(tr!("um comando, opcional", "a command, optional")).desired_width(300.0));
                 ui.end_row();
                 ui.label(tr!("Pasta inicial", "Start folder"));
-                ui.add(TextEdit::singleline(&mut e.b.remote_dir).hint_text(tr!("do navegador de arquivos", "for the file browser")).desired_width(300.0));
+                ui.add(TextEdit::singleline(&mut e.b.remote_dir).hint_text(if ssh { tr!("do navegador de arquivos", "for the file browser") } else { tr!("se vazia, a sua pasta pessoal", "if empty, your home folder") }).desired_width(300.0));
                 ui.end_row();
                 ui.label(tr!("Anotações", "Notes"));
                 ui.add(TextEdit::multiline(&mut e.b.notes).desired_rows(2).desired_width(300.0));
@@ -872,6 +822,101 @@ impl App {
             }
         });
         then
+    }
+
+    /// Where an SSH session goes and how it signs in.
+    fn server_fields(&mut self, ui: &mut Ui, e: &mut Editor, wide: f32) {
+        ui.label(tr!("Servidor *", "Server *"));
+        ui.horizontal(|ui| {
+            ui.add(TextEdit::singleline(&mut e.b.host).hint_text(tr!("endereço ou IP", "address or IP")).desired_width(210.0));
+            ui.label(tr!("Porta", "Port"));
+            ui.add(TextEdit::singleline(&mut e.port).desired_width(58.0));
+        });
+        ui.end_row();
+        ui.label(tr!("Usuário", "User"));
+        ui.add(TextEdit::singleline(&mut e.b.user).hint_text(tr!("se vazio, pergunta ao conectar", "if empty, asks when connecting")).desired_width(wide));
+        ui.end_row();
+        ui.label(tr!("Entrar com", "Sign in with"));
+        ui.horizontal(|ui| {
+            ui.radio_value(&mut e.b.auth, AuthKind::Password, tr!("Senha", "Password"));
+            ui.radio_value(&mut e.b.auth, AuthKind::Key, tr!("Chave privada", "Private key"));
+            ui.radio_value(&mut e.b.auth, AuthKind::Ask, tr!("Perguntar sempre", "Always ask"));
+        });
+        ui.end_row();
+        match e.b.auth {
+            AuthKind::Password => {
+                ui.label(tr!("Senha", "Password"));
+                ui.horizontal(|ui| {
+                    let edit = TextEdit::singleline(&mut e.b.password)
+                        .password(!e.show_password)
+                        .hint_text(tr!("se vazia, pergunta ao conectar", "if empty, asks when connecting"))
+                        .desired_width(wide - 32.0);
+                    ui.add(edit);
+                    let eye = if e.show_password { icon::EYE_SLASH } else { icon::EYE };
+                    if theme::icon_button(ui, eye, None, tr!("Mostrar a senha", "Show the password")).clicked() {
+                        e.show_password = !e.show_password;
+                    }
+                });
+                ui.end_row();
+            }
+            AuthKind::Key => {
+                ui.label(tr!("Chave", "Key"));
+                ui.horizontal(|ui| {
+                    // From the vault, called by its session's name, or from a file.
+                    let keys = self.vault.as_ref().map(|v| v.keys()).unwrap_or_default();
+                    let current = if e.b.key_text.is_empty() {
+                        tr!("Escolher do cofre", "Choose from the vault").to_owned()
+                    } else {
+                        let known = self.vault.as_ref().and_then(|v| v.key_name(&e.b.key_text));
+                        known.unwrap_or_else(|| e.b.key_name.clone())
+                    };
+                    let mut chosen = None;
+                    egui::ComboBox::from_id_salt("key").width(170.0).truncate().selected_text(&current).show_ui(ui, |ui| {
+                        if keys.is_empty() {
+                            ui.label(RichText::new(tr!("Nenhuma chave no cofre ainda", "No keys in the vault yet")).color(weak(ui)));
+                        }
+                        for (id, name) in keys {
+                            if ui.selectable_label(name == current, format!("{}  {name}", icon::KEY)).clicked() {
+                                chosen = Some(id);
+                            }
+                        }
+                    });
+                    if let Some(from) = chosen.and_then(|id| self.vault.as_ref()?.bookmark(id)) {
+                        e.b.key_text = from.key_text.clone();
+                        e.b.key_name = from.key_name.clone();
+                        e.b.passphrase = from.passphrase.clone();
+                        e.error.clear();
+                    }
+                    if ui.button(format!("{}  {}", icon::FILE, tr!("Usar arquivo…", "Use a file…"))).clicked() {
+                        let file = rfd::AsyncFileDialog::new().set_title(tr!("Arquivo da chave privada", "Private key file")).pick_file();
+                        self.pick(ui.ctx(), async move {
+                            let file = file.await?;
+                            let name = file.file_name();
+                            let size = std::fs::metadata(file.path()).map(|m| m.len()).unwrap_or(0);
+                            if size > 256 * 1024 {
+                                return Some(Message::Error(tr!("Esse arquivo é grande demais para ser uma chave.", "This file is too big to be a key.").into()));
+                            }
+                            Some(match std::fs::read_to_string(file.path()) {
+                                Ok(text) => Message::KeyPicked { name, text },
+                                Err(_) => Message::Error(tr!("Esse arquivo não parece ser uma chave privada.", "This file doesn't look like a private key.").into()),
+                            })
+                        });
+                    }
+                    if !e.b.key_text.is_empty() {
+                        ui.label(RichText::new(icon::CHECK_CIRCLE).color(GREEN));
+                    }
+                });
+                ui.end_row();
+                ui.label(tr!("Frase da chave", "Passphrase"));
+                let edit = TextEdit::singleline(&mut e.b.passphrase)
+                    .password(true)
+                    .hint_text(tr!("só se a chave tiver uma", "only if the key has one"))
+                    .desired_width(wide);
+                ui.add(edit);
+                ui.end_row();
+            }
+            AuthKind::Ask => {}
+        }
     }
 
     fn company_dialog(&mut self, ui: &mut Ui, f: &mut CompanyForm, fresh: bool) -> Then {
@@ -1255,5 +1300,61 @@ impl App {
             return Err(tr!("As duas senhas novas não são iguais.", "The two new passwords don't match.").into());
         }
         v.change_password(new).map_err(|e| e.to_string())
+    }
+}
+
+/// Which Linux of the WSL, and who signs in to it.
+fn wsl_fields(ui: &mut Ui, e: &mut Editor, wide: f32) {
+    let distros = e.distros.get_or_insert_with(|| {
+        // Windows takes a moment to answer: asked once, away from the screen.
+        let (list, ctx) = (Arc::new(OnceLock::new()), ui.ctx().clone());
+        let answer = list.clone();
+        std::thread::spawn(move || {
+            answer.set(crate::local::distros()).ok();
+            ctx.request_repaint();
+        });
+        list
+    });
+    let found = distros.get();
+    ui.label("Linux");
+    let default = tr!("O padrão do WSL", "The WSL's default");
+    let current = if e.b.distro.is_empty() { default.to_owned() } else { e.b.distro.clone() };
+    egui::ComboBox::from_id_salt("distro").width(wide - 8.0).truncate().selected_text(current).show_ui(ui, |ui| {
+        ui.selectable_value(&mut e.b.distro, String::new(), default);
+        for name in found.into_iter().flatten() {
+            ui.selectable_value(&mut e.b.distro, name.clone(), name);
+        }
+        let text = match found {
+            None => tr!("Procurando…", "Looking…"),
+            Some(names) if names.is_empty() => tr!("Nenhum Linux encontrado no WSL", "No Linux found in the WSL"),
+            Some(_) => return,
+        };
+        ui.label(RichText::new(text).color(weak(ui)));
+    });
+    ui.end_row();
+    ui.label(tr!("Usuário", "User"));
+    let hint = tr!("se vazio, o usuário padrão desse Linux", "if empty, that Linux's default user");
+    ui.add(TextEdit::singleline(&mut e.b.user).hint_text(hint).desired_width(wide));
+    ui.end_row();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn changing_the_type_leaves_no_server_behind() {
+        let server = Bookmark {
+            id: 7, name: "Site".into(), host: "a".into(), user: "ana".into(), password: "segredo".into(), key_text: "K".into(),
+            passphrase: "frase".into(), jump: Some(2), command: "ls".into(), distro: "Ubuntu".into(), port: 22, ..Default::default()
+        };
+        assert_eq!(Editor::new(server.clone()).check().unwrap().distro, "", "an SSH session has no Linux of the WSL");
+        for (kind, user, distro) in [(Kind::Wsl, "ana", "Ubuntu"), (Kind::Terminal, "", "")] {
+            let kept = Editor::new(Bookmark { kind, ..server.clone() }).check().unwrap();
+            let (name, command) = ("Site".into(), "ls".into());
+            let wanted = Bookmark { id: 7, kind, name, command, port: 22, user: user.into(), distro: distro.into(), ..Default::default() };
+            assert_eq!(kept, wanted);
+        }
+        assert!(Editor::new(Bookmark { kind: Kind::Wsl, user: "-x".into(), ..Default::default() }).check().is_err());
     }
 }

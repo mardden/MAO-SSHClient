@@ -12,8 +12,9 @@ use std::path::PathBuf;
 
 use eframe::egui::{self, Event, Key, Modifiers};
 use mao_sshclient::app::{Action, App, Layout, Side};
+use mao_sshclient::sftp::SftpCommand;
 use mao_sshclient::update::State;
-use mao_sshclient::vault::{AuthKind, Bookmark, KnownHost, Vault};
+use mao_sshclient::vault::{AuthKind, Bookmark, Kind, KnownHost, Vault};
 use server::{start, Login, TestServer};
 
 pub(crate) fn press(raw: &mut egui::RawInput, key: Key, modifiers: Modifiers) {
@@ -299,25 +300,80 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
             // A new session that signs in with a key picked from the vault.
             ("key" | "key-list", 5) => app.act(ctx, Action::NewSession),
             ("key" | "key-list", 20) => raw.events.push(Event::Text("Loja".into())),
-            ("key" | "key-list", 24 | 25) => mouse(raw, 520.0, 317.0, frame == 24),
+            ("key" | "key-list", 24 | 25) => mouse(raw, 520.0, 333.0, frame == 24),
             ("key" | "key-list", 28) => raw.events.push(Event::Text("127.0.0.1".into())),
-            ("key" | "key-list", 32 | 33) => mouse(raw, 540.0, 382.0, frame == 32),
-            ("key" | "key-list", 40 | 41) => mouse(raw, 714.0, 300.0, frame == 40),
+            ("key" | "key-list", 32 | 33) => mouse(raw, 540.0, 398.0, frame == 32),
+            ("key" | "key-list", 40 | 41) => mouse(raw, 714.0, 316.0, frame == 40),
             ("key" | "key-list", 44) => press(raw, Key::A, Modifiers::COMMAND),
             ("key" | "key-list", 46) => raw.events.push(Event::Text(servers[0].port.to_string())),
-            ("key" | "key-list", 50 | 51) => mouse(raw, 520.0, 333.0, frame == 50),
+            ("key" | "key-list", 50 | 51) => mouse(raw, 520.0, 349.0, frame == 50),
             ("key" | "key-list", 54) => raw.events.push(Event::Text("ana".into())),
-            ("key" | "key-list", 60 | 61) => mouse(raw, 500.0, 398.0, frame == 60),
-            ("key", 70 | 71) => mouse(raw, 500.0, 460.0, frame == 70),
-            ("key", 80 | 81) => mouse(raw, 744.0, 539.0, frame == 80),
+            ("key" | "key-list", 60 | 61) => mouse(raw, 500.0, 414.0, frame == 60),
+            ("key", 70 | 71) => mouse(raw, 500.0, 476.0, frame == 70),
+            ("key", 80 | 81) => mouse(raw, 744.0, 555.0, frame == 80),
+            // A terminal of this computer, chosen in the form; its shell knows nothing of the person's.
+            ("local" | "local-form", 5) => {
+                let home = std::path::absolute(&home).unwrap();
+                for (name, value) in [("SHELL", "/bin/sh"), ("PS1", "ana@notebook:~$ "), ("HOME", home.to_str().unwrap())] {
+                    std::env::set_var(name, value);
+                }
+                app.act(ctx, Action::NewSession);
+            }
+            ("local" | "local-form", 20) => raw.events.push(Event::Text("Meu computador".into())),
+            ("local" | "local-form", 24 | 25) => mouse(raw, 481.0, 301.0, frame == 24),
+            ("local", 40 | 41) => mouse(raw, 735.0, 470.0, frame == 40),
+            ("local", 60) => type_line(raw, "ls"),
+            // The files beside it, following the terminal and then through a link. On Windows it's a real WSL.
+            ("local-files", 5) => {
+                if !cfg!(windows) {
+                    std::env::set_var("SHELL", "/bin/sh");
+                    std::env::set_var("PS1", "ana@notebook:~$ ");
+                }
+                app.settings.follow_folder = true;
+                app.side = Some(Side::Files);
+                app.connect(ctx, Bookmark { kind: Kind::local(), remote_dir: "/usr".into(), ..Default::default() });
+            }
+            ("local-files", 50) => type_line(raw, "clear; cd /"),
+            // Starts at a link to a folder: the browser shows the real one.
+            ("local-link", 5) => {
+                app.side = Some(Side::Files);
+                app.connect(ctx, Bookmark { kind: Kind::local(), remote_dir: "/bin".into(), ..Default::default() });
+            }
+            // Changes made through the browser, in a folder of its own inside /tmp.
+            ("local-change", 5) => {
+                app.side = Some(Side::Files);
+                let command = "d=/tmp/mao-sshclient-cena; mkdir -p $d/pasta; cd $d; ln -sfn $d/pasta atalho; echo oi > a:b.txt".into();
+                app.connect(ctx, Bookmark { kind: Kind::local(), command, ..Default::default() });
+            }
+            ("local-change", 70) => {
+                let at = |name: &str| format!("/tmp/mao-sshclient-cena/{name}").as_str().into();
+                let tab = &app.tabs[0];
+                tab.sftp(SftpCommand::Rename(at("a:b.txt"), at("c?d ação.txt")));
+                tab.sftp(SftpCommand::NewFolder(at("nova")));
+                tab.sftp(SftpCommand::Delete(vec![at("atalho")]));
+                let files = vec![std::path::absolute(home.join("leia-me.txt")).unwrap()];
+                tab.sftp(SftpCommand::Upload { files, to: at("pasta"), keep_dates: true });
+            }
+            ("local-change", 105) => app.tabs[0].sftp(SftpCommand::List("/tmp/mao-sshclient-cena".into())),
+            // How the form looks on Windows, for a session of the WSL.
+            ("local-wsl", 5) => {
+                let b = &mut app.vault.as_mut().unwrap().data.bookmarks[1];
+                (b.kind, b.name, b.distro) = (Kind::Wsl, "Meu Linux".into(), "Ubuntu".into());
+                app.act(ctx, Action::Edit(2));
+            }
+            // Opened on another system, it says why it can't.
+            ("local-other", 5) => {
+                app.vault.as_mut().unwrap().data.bookmarks[1].kind = Kind::Wsl;
+                open(app, 2);
+            }
             // A saved session changes to another key of the vault.
             ("key-edit", 5) => {
                 app.vault.as_mut().unwrap().data.bookmarks[1].auth = AuthKind::Key;
                 app.act(ctx, Action::Edit(2));
             }
-            ("key-edit", 40 | 41) => mouse(raw, 500.0, 398.0, frame == 40),
-            ("key-edit", 60 | 61) => mouse(raw, 500.0, 430.0, frame == 60),
-            ("key-edit", 80 | 81) => mouse(raw, 640.0, 539.0, frame == 80),
+            ("key-edit", 40 | 41) => mouse(raw, 500.0, 414.0, frame == 40),
+            ("key-edit", 60 | 61) => mouse(raw, 500.0, 446.0, frame == 60),
+            ("key-edit", 80 | 81) => mouse(raw, 640.0, 555.0, frame == 80),
             // The company's Vault: the form, a wrong password, and all the way to a terminal.
             ("company", 5) => mouse(raw, 210.0, 28.0, true),
             ("company", 6) => mouse(raw, 210.0, 28.0, false),
@@ -414,6 +470,23 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
                         assert_eq!(app.tabs[2].files.path_text, "/home/ana/fotos", "two clicks entered the folder");
                         assert_eq!(lines[0], ["uptime"], "typing goes to the clicked tab");
                     }
+                    "local" => {
+                        let (tab, saved) = (&app.tabs[0], app.vault.as_ref().unwrap().data.bookmarks.last().unwrap());
+                        assert_eq!((saved.kind, saved.name.as_str()), (Kind::Terminal, "Meu computador"));
+                        assert!(tab.connected() && tab.terminal.lock().unwrap().all_text().contains("projetos"));
+                    }
+                    "local-files" | "local-link" | "local-change" => {
+                        let files = &app.tabs[0].files;
+                        let names: Vec<_> = files.entries.iter().map(|e| e.name.as_str()).collect();
+                        let wanted: (&str, &[&str]) = match scene.as_str() {
+                            "local-files" => ("/", &["etc", "usr"]),
+                            "local-link" => ("/usr/bin", &["env"]),
+                            _ => ("/tmp/mao-sshclient-cena", &["nova", "pasta", "c?d ação.txt"]),
+                        };
+                        assert_eq!(files.path_text, wanted.0, "{:?}", files.unavailable);
+                        assert!(wanted.1.iter().all(|w| names.contains(w)) && !names.contains(&"atalho"), "{names:?}");
+                    }
+                    "local-other" => assert!(!app.tabs[1].connected()),
                     "name" => {
                         let v = app.vault.as_ref().unwrap();
                         assert_eq!(app.tabs[0].title(), "Loja virtual");

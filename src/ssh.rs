@@ -494,7 +494,7 @@ pub fn describe(e: &anyhow::Error) -> String {
 }
 
 /// Opens the file for a session's output, or tells why not.
-fn record(plan: Option<Plan>, emit: &Emit) -> Option<Recorder> {
+pub(crate) fn record(plan: Option<Plan>, emit: &Emit) -> Option<Recorder> {
     let later = emit.clone();
     match Recorder::start(&plan?, move |why| later(Event::RecordFailed(why))) {
         Ok(recorder) => Some(recorder),
@@ -639,7 +639,7 @@ async fn sftp_task(
     }
     .await;
     match opened {
-        Ok(client) => sftp::serve(client, start, commands, Arc::new(send)).await,
+        Ok(client) => sftp::serve(client, start, false, commands, Arc::new(send)).await,
         Err(e) => send(SftpEvent::Unavailable(describe(&e))),
     }
 }

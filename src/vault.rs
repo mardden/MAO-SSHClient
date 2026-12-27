@@ -24,11 +24,42 @@ pub enum AuthKind {
     Ask,
 }
 
+/// What a session opens.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Kind {
+    #[default]
+    Ssh,
+    /// A Linux inside Windows.
+    Wsl,
+    /// This computer's own shell, on Linux and Mac.
+    Terminal,
+}
+
+impl Kind {
+    /// The kind of local terminal this system has.
+    pub fn local() -> Self {
+        if cfg!(windows) { Self::Wsl } else { Self::Terminal }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Ssh => "SSH",
+            Self::Wsl => "WSL",
+            Self::Terminal => "Terminal",
+        }
+    }
+}
+
 /// A saved connection.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Zeroize)]
 #[serde(default)]
 pub struct Bookmark {
     pub id: u64,
+    /// Vaults from before 0.45 have none: SSH.
+    #[zeroize(skip)]
+    pub kind: Kind,
+    /// Which Linux of the WSL; empty is the one Windows opens by default.
+    pub distro: String,
     pub name: String,
     pub folder: String,
     pub host: String,
@@ -55,6 +86,8 @@ impl Bookmark {
     pub fn title(&self) -> String {
         if !self.name.trim().is_empty() {
             self.name.trim().to_owned()
+        } else if self.kind != Kind::Ssh {
+            if self.distro.is_empty() { self.kind.label().into() } else { self.distro.clone() }
         } else if self.user.is_empty() {
             self.host.clone()
         } else {
@@ -64,7 +97,12 @@ impl Bookmark {
 
     pub fn address(&self) -> String {
         let user = if self.user.is_empty() { String::new() } else { format!("{}@", self.user) };
-        format!("{user}{}:{}", self.host, self.port)
+        match self.kind {
+            Kind::Ssh => format!("{user}{}:{}", self.host, self.port),
+            Kind::Wsl if self.distro.is_empty() => trf!("{user}WSL deste computador", "{user}WSL on this computer"),
+            Kind::Wsl => format!("{user}{} (WSL)", self.distro),
+            Kind::Terminal => tr!("Terminal deste computador", "Terminal on this computer").into(),
+        }
     }
 }
 
@@ -545,6 +583,15 @@ mod tests {
     fn temp(name: &str) -> PathBuf {
         let id: u64 = rand::random();
         std::env::temp_dir().join(format!("mao-sshclient-test-{id:x}")).join(name)
+    }
+
+    #[test]
+    fn a_session_from_before_the_types_is_ssh() {
+        let old: Bookmark = serde_json::from_str(r#"{"id":3,"name":"Site","host":"a","port":22}"#).unwrap();
+        assert_eq!((old.kind, old.address().as_str()), (Kind::Ssh, "a:22"));
+        let new = Bookmark { kind: Kind::Wsl, distro: "Ubuntu".into(), ..Default::default() };
+        let text = serde_json::to_string(&new).unwrap();
+        assert_eq!(serde_json::from_str::<Bookmark>(&text).unwrap(), new);
     }
 
     #[test]

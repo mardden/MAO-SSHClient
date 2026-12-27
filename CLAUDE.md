@@ -18,6 +18,8 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 | `src/dialogs.rs` | todas as perguntas e formulários; aparece um por vez |
 | `src/session.rs` | o que a tela sabe de cada conexão aberta |
 | `src/ssh.rs` | uma conexão: identidade do servidor, login, terminal, keepalive |
+| `src/local.rs` | terminal deste computador, sem servidor: WSL no Windows, o shell da pessoa no Linux e no Mac |
+| `src/localfs.rs` | os arquivos desse terminal, entregues ao navegador como se fosse um servidor |
 | `src/sftp.rs` | listar, enviar, receber e alterar arquivos |
 | `src/term.rs` | emulador de terminal: teclado, cores, desenho |
 | `src/record.rs` | grava a saída das sessões em `.log` |
@@ -94,6 +96,11 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
 - O nome e a cor dados a uma aba valem só para ela, enquanto estiver aberta; o nome no cofre só muda pela lista de sessões.
 - No GitHub, o Mac é testado no mesmo trabalho que monta o pacote dele, para pedir um computador só (há poucos). Quando
   nenhum fica livre, `.github/workflows/retry.yml` tenta de novo; nunca quando um teste falhou de verdade.
+- O tipo da sessão (`Kind`) usa o mesmo código nos três sistemas; só a opção oferecida muda (`Kind::local`). Uma sessão
+  guardada em outro sistema continua na lista e, ao abrir, diz por que não pode; nunca abre outra coisa no lugar.
+- O navegador de arquivos (`sftp.rs`) é um só para SSH, WSL e Terminal. No WSL, o Windows não segue os atalhos do Linux:
+  quem segue é um pequeno comando no próprio WSL. Enviar um arquivo sobre ele mesmo nunca pode apagá-lo.
+- Para conferir o WSL no Windows: compile com `devtools` e rode as cenas `local-files`, `local-link` e `local-change`.
 - Testes e cenas usam só servidores deste computador, nunca endereços reais. Não abra o cofre da pessoa em testes:
   use `--vault <arquivo>`.
 - Textos da tela em português do Brasil e inglês dos EUA, lado a lado com `tr!("pt", "en")` ou

@@ -8,6 +8,38 @@ Every change that matters to people using the program, newest first. Each versio
 English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.45.0] — 2026-12-27
+
+### Português
+
+**Adicionado**
+- Tipo da sessão, em **Nova sessão**: além de SSH, **WSL** no Windows e **Terminal** no Linux e no Mac, que abrem o
+  Linux do WSL ou o terminal do próprio computador, sem servidor nem senha. As abas, a tela dividida, o MultiCast e a
+  gravação da saída funcionam igual.
+- O navegador de arquivos também funciona nesses dois tipos, inclusive **Seguir a pasta do terminal**.
+
+**Mudou**
+- Um cofre com sessões WSL ou Terminal deve ser usado só na 0.45.0 ou mais nova: as versões anteriores tratam essas
+  sessões como SSH.
+
+**Corrigido**
+- As janelas de perguntas voltam a diminuir quando mostram menos campos, em vez de deixar um vazio.
+
+### English
+
+**Added**
+- Session type, in **New session**: besides SSH, **WSL** on Windows and **Terminal** on Linux and Mac, which open the
+  WSL's Linux or the computer's own terminal, with no server or password. Tabs, split view, MultiCast and saving the
+  output work the same.
+- The file browser works in these two types as well, including **Follow the terminal's folder**.
+
+**Changed**
+- A vault with WSL or Terminal sessions should only be used in 0.45.0 or newer: earlier versions treat those sessions
+  as SSH.
+
+**Fixed**
+- Dialogs get shorter again when they show fewer fields, instead of leaving an empty space.
+
 ## [0.44.0] — 2026-12-27
 
 ### Português

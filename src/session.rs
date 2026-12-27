@@ -9,9 +9,10 @@ use tokio::sync::mpsc;
 
 use crate::company;
 use crate::sftp::{Entry, RemotePath, SftpCommand, SftpEvent, Transfer};
+use crate::local;
 use crate::ssh::{self, Command, Event, Target};
 use crate::term::{Input, Terminal};
-use crate::vault::Bookmark;
+use crate::vault::{Bookmark, Kind};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum State {
@@ -188,7 +189,10 @@ impl Tab {
         self.kex = None;
         self.commands = commands.clone();
         self.bookmark = target.bookmark.clone();
-        self.state = State::Connecting(trf!("Conectando a {}…", "Connecting to {}…", target.bookmark.host));
+        self.state = State::Connecting(match target.bookmark.kind {
+            Kind::Ssh => trf!("Conectando a {}…", "Connecting to {}…", target.bookmark.host),
+            _ => tr!("Abrindo o terminal…", "Opening the terminal…").into(),
+        });
         self.files = Files { transfers: std::mem::take(&mut self.files.transfers), ..Files::default() };
         let outbox = self.terminal.lock().unwrap().outbox.clone();
         outbox.lock().unwrap().reply =
@@ -203,7 +207,11 @@ impl Tab {
             }
             ctx.request_repaint();
         });
-        runtime.spawn(ssh::run(target, self.terminal.clone(), receiver, emit));
+        let terminal = self.terminal.clone();
+        match target.bookmark.kind {
+            Kind::Ssh => runtime.spawn(ssh::run(target, terminal, receiver, emit)),
+            _ => runtime.spawn(local::run(target, terminal, receiver, emit)),
+        };
     }
 
     pub fn title(&self) -> String {

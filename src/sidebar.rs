@@ -12,7 +12,7 @@ use crate::session::{Files, Message, SortBy};
 use crate::sftp::{self, SftpCommand, Transfer, TransferState};
 use crate::ssh::Command;
 use crate::theme::{self, icon_button, weak, ACCENT, BLUE, GREEN, RED, YELLOW};
-use crate::vault::Bookmark;
+use crate::vault::{Bookmark, Kind};
 
 const ROW: f32 = 22.0;
 /// The original's column widths: name, size, modified, owner, group, access. A function, so the
@@ -96,7 +96,7 @@ impl App {
         let Some(vault) = &self.vault else { return };
         let wanted = self.filter.trim().to_lowercase();
         let matches = |b: &&Bookmark| {
-            [&b.name, &b.host, &b.user, &b.folder, &b.notes].iter().any(|s| s.to_lowercase().contains(&wanted))
+            [&b.name, &b.distro, &b.host, &b.user, &b.folder, &b.notes].iter().any(|s| s.to_lowercase().contains(&wanted))
         };
         let mut shown: Vec<&Bookmark> = vault.data.bookmarks.iter().filter(matches).collect();
         shown.sort_by_key(|b| b.title().to_lowercase());
@@ -139,8 +139,8 @@ impl App {
     /// What an empty pane shows: the saved connections, one click away.
     pub(crate) fn picker(&mut self, ui: &mut Ui, pane: usize, split: bool) {
         let Some(vault) = &self.vault else { return };
-        let mut items: Vec<(u64, String, String)> =
-            vault.data.bookmarks.iter().chain(&self.company.servers).map(|b| (b.id, b.title(), b.address())).collect();
+        let all = vault.data.bookmarks.iter().chain(&self.company.servers);
+        let mut items: Vec<(u64, String, String, &str)> = all.map(|b| (b.id, b.title(), b.address(), mark(b))).collect();
         items.sort_by_key(|i| i.1.to_lowercase());
         let mut act = None;
         ui.vertical_centered(|ui| {
@@ -166,7 +166,7 @@ impl App {
             }
             ui.add_space(8.0);
             egui::ScrollArea::vertical().show(ui, |ui| {
-                for (id, title, address) in &items {
+                for (id, title, address, mark) in &items {
                     let width = ui.available_width().min(420.0);
                     let (rect, r) = ui.allocate_exact_size(Vec2::new(width, 40.0), Sense::click());
                     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
@@ -176,7 +176,7 @@ impl App {
                     let p = ui.painter_at(rect);
                     p.rect_filled(rect, 6.0, fill);
                     let at = |x, y| rect.min + Vec2::new(x, y);
-                    p.text(at(12.0, 20.0), Align2::LEFT_CENTER, icon::DESKTOP_TOWER, FontId::proportional(20.0), BLUE);
+                    p.text(at(12.0, 20.0), Align2::LEFT_CENTER, *mark, FontId::proportional(20.0), BLUE);
                     p.text(at(42.0, 13.0), Align2::LEFT_CENTER, title, FontId::proportional(13.5), color);
                     p.text(at(42.0, 28.0), Align2::LEFT_CENTER, address, FontId::proportional(11.0), dim);
                     if r.clicked() {
@@ -227,8 +227,8 @@ impl App {
                 let mut follow = self.settings.follow_folder;
                 let r = ui.checkbox(&mut follow, tr!("Seguir a pasta do terminal", "Follow the terminal's folder"));
                 if r.on_hover_text(tr!(
-                    "Mostra aqui a pasta em que o terminal está (servidores Linux)",
-                    "Shows here the folder the terminal is in (Linux servers)"
+                    "Mostra aqui a pasta em que o terminal está (servidores Linux e terminais deste computador)",
+                    "Shows here the folder the terminal is in (Linux servers and terminals on this computer)"
                 )).changed() {
                     self.settings.follow_folder = follow;
                     self.save_soon();
@@ -497,7 +497,7 @@ fn click_row(files: &mut Files, visible: &[usize], row: usize, add: bool, range:
 }
 
 /// Makes a path safe to put on a shell's command line.
-fn quote(path: &str) -> String {
+pub(crate) fn quote(path: &str) -> String {
     if path.chars().all(|c| c.is_alphanumeric() || "/._-+,:@".contains(c)) {
         path.to_owned()
     } else {
@@ -606,6 +606,11 @@ fn company_part(
     ui.push_id("company", |ui| tree(ui, "", servers, open, searching, actions));
 }
 
+/// A server, or a terminal of this computer.
+fn mark(b: &Bookmark) -> &'static str {
+    if b.kind == Kind::Ssh { icon::DESKTOP_TOWER } else { icon::TERMINAL_WINDOW }
+}
+
 /// Folders first, then the connections directly in `at`. Folder names may nest with "/".
 fn tree(ui: &mut Ui, at: &str, items: &[&Bookmark], open: &BTreeSet<u64>, searching: bool, actions: &mut Vec<Action>) {
     let inside = |folder: &str| -> Option<String> {
@@ -638,7 +643,7 @@ fn tree(ui: &mut Ui, at: &str, items: &[&Bookmark], open: &BTreeSet<u64>, search
         let p = ui.painter_at(rect);
         let color = if open.contains(&b.id) { GREEN } else { BLUE };
         let left = rect.left_center() + Vec2::new(6.0, 0.0);
-        p.text(left, Align2::LEFT_CENTER, icon::DESKTOP_TOWER, FontId::proportional(16.0), color);
+        p.text(left, Align2::LEFT_CENTER, mark(b), FontId::proportional(16.0), color);
         let left = rect.left_center() + Vec2::new(29.0, 0.0);
         p.text(left, Align2::LEFT_CENTER, b.title(), FontId::proportional(13.0), ui.visuals().text_color());
         if r.double_clicked() {
