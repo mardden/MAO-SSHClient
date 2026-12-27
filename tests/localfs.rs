@@ -170,6 +170,8 @@ async fn browses_and_changes_the_files_of_this_computer() {
     everything(false).await;
 }
 
+/// Only where the scripts meet the same tools as in the WSL: the Mac's `readlink` has no `-e`.
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn browses_and_changes_the_files_the_way_of_the_wsl() {
     everything(true).await;
