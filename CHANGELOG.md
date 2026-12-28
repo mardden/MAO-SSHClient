@@ -8,6 +8,20 @@ Every change that matters to people using the program, newest first. Each versio
 English. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.45.1] — 2026-12-27
+
+### Português
+
+**Corrigido**
+- Os ícones de prompts como oh-my-posh, starship e powerlevel10k (casinha, pasta, Git e outros) apareciam como um
+  quadrado no terminal. A fonte deles agora vem no programa: não é preciso instalar nada, em nenhum tipo de sessão.
+
+### English
+
+**Fixed**
+- The icons of prompts such as oh-my-posh, starship and powerlevel10k (house, folder, Git and others) showed as a square
+  in the terminal. Their font now comes with the program: there is nothing to install, in any type of session.
+
 ## [0.45.0] — 2026-12-27
 
 ### Português

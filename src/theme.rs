@@ -23,6 +23,9 @@ pub fn tab_colors() -> [(Color32, &'static str); 8] {
     ]
 }
 
+/// The font with the icons that prompts such as oh-my-posh, starship and powerlevel10k show.
+pub const PROMPT_ICONS: &str = "prompt-icons";
+
 pub fn fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     // The system's own interface font when it's where it usually is; the built-in one otherwise.
@@ -38,6 +41,10 @@ pub fn fonts(ctx: &egui::Context) {
         fonts.font_data.insert("system".into(), FontData::from_owned(bytes).into());
         fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "system".into());
     }
+    // Apart from the others: some of them have other drawings under the same codes.
+    let icons = FontData::from_static(include_bytes!("fonts/SymbolsNerdFontMono-Regular.ttf"));
+    fonts.font_data.insert(PROMPT_ICONS.into(), icons.into());
+    fonts.families.insert(FontFamily::Name(PROMPT_ICONS.into()), vec![PROMPT_ICONS.into()]);
     egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
     ctx.set_fonts(fonts);
 }

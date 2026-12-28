@@ -1,6 +1,6 @@
 [package]
 name = "mao-sshclient"
-version = "0.45.0"
+version = "0.45.1"
 edition = "2021"
 description = "SSH client with file browser, split view, MultiCast and an encrypted vault"
 license = "MIT"

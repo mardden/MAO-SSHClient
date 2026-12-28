@@ -27,6 +27,7 @@ A pessoa dona do projeto não programa e escreve em português: explique resulta
 | `src/company.rs` | HashiCorp Vault: login, lista de servidores, assinatura da chave |
 | `src/update.rs` | pergunta ao GitHub se há versão nova (só avisa, não baixa) |
 | `src/theme.rs` | cores, fontes e componentes comuns |
+| `src/fonts/` | a fonte dos ícones de prompts (Nerd Fonts) e as licenças dela |
 | `src/i18n.rs` | os dois idiomas: escolha, idioma do sistema, `tr!` e `trf!` |
 | `src/demo.rs` | só com `--features devtools`: cenas com servidores de teste |
 | `src/video.rs` | só com `--features devtools`: o roteiro do vídeo do README (`tools/demo_video.py` o grava) |
@@ -106,6 +107,9 @@ Se `cargo build` der "Acesso negado", o programa está aberto e trava o arquivo.
 - Textos da tela em português do Brasil e inglês dos EUA, lado a lado com `tr!("pt", "en")` ou
   `trf!("pt {x}", "en {x}")` (veja `src/i18n.rs`); nenhum texto de tela só num idioma. Comentários e nomes no código em
   inglês. Sem marcas nem logotipos de terceiros.
+- O terminal não usa fontes instaladas no computador. Os ícones de prompts vêm de `src/fonts/`, numa família separada
+  (`PROMPT_ICONS`): outras fontes embutidas têm desenhos diferentes nos mesmos códigos. As licenças dela entram no
+  `THIRD-PARTY-LICENSES.txt` pelo `make.sh`. Confira com a cena `icons`.
 - O idioma segue o sistema, ou o escolhido em Ajustes, que fica num arquivo pequeno fora do cofre (`language`, na pasta
   de configuração). Nos testes, use `i18n::with_lang`, nunca `i18n::set`: os testes rodam lado a lado.
 - `mechanics.json` só recebe valores com origem conhecida (`source`) ou marcados com `"estimated": true`. Ele e o

@@ -549,6 +549,34 @@ fn mouse(
     }
 }
 
+/// The icons of prompts, which live in codes Unicode leaves free. The few the terminal's own font
+/// has, made to fit its cells, stay with it.
+fn is_icon(c: char) -> bool {
+    match c {
+        '\u{e0a0}'..='\u{e0a2}' | '\u{e0b0}'..='\u{e0b3}' => false,
+        '\u{e000}'..='\u{f8ff}' | '\u{f0000}'..='\u{ffffd}' | '\u{23fb}'..='\u{23fe}' | '\u{2b58}' => true,
+        _ => false,
+    }
+}
+
+/// An icon ready to draw, and where. It is as big as the text if the next cell is free, and as narrow
+/// as its own cell if not. The ends of coloured bands are as tall as the line and touch its edge.
+fn icon(painter: &egui::Painter, cell: Rect, size: f32, roomy: bool, c: char, fg: Color32) -> (Arc<egui::Galley>, Pos2) {
+    let band = ('\u{e0b4}'..='\u{e0d7}').contains(&c);
+    let size = if band { cell.height() } else if roomy { size } else { cell.width() };
+    let font = FontId::new(size, egui::FontFamily::Name(crate::theme::PROMPT_ICONS.into()));
+    let galley = painter.layout_no_wrap(c.into(), font, fg);
+    let y = cell.center().y - galley.size().y / 2.0;
+    let x = match c {
+        _ if !band => cell.left(),
+        // The ones that open a band end where it begins.
+        '\u{e0b6}' | '\u{e0b7}' | '\u{e0ba}' | '\u{e0bb}' | '\u{e0be}' | '\u{e0bf}' | '\u{e0c2}' | '\u{e0c3}' | '\u{e0c5}'
+        | '\u{e0c7}' | '\u{e0ca}' | '\u{e0d4}' | '\u{e0d7}' => cell.right() - galley.mesh_bounds.right(),
+        _ => cell.left() - galley.mesh_bounds.left(),
+    };
+    (galley, Pos2::new(x, y))
+}
+
 fn paint(
     ui: &egui::Ui,
     rect: Rect,
@@ -639,7 +667,7 @@ fn paint(
         }
     }
 
-    for c in &cells {
+    for (n, c) in cells.iter().enumerate() {
         let (col, row) = (c.point.column.0, c.point.line.0 + offset);
         let flags = c.flags;
         if flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER | Flags::HIDDEN) {
@@ -671,6 +699,14 @@ fn paint(
                     run = Some(Run { col, row, text: c.c.into(), fg });
                 }
             }
+        } else if is_icon(c.c) {
+            flush(&mut run);
+            let roomy = cells.get(n + 1).is_some_and(|next| next.point.line == c.point.line && next.c == ' ');
+            let place = Rect::from_min_size(at(col, row), cell);
+            let (galley, pos) = icon(&painter, place, font.size, roomy, c.c, fg);
+            // Never over the lines above and below.
+            let line = Rect::from_x_y_ranges(rect.x_range(), place.y_range()).intersect(rect);
+            painter.with_clip_rect(line).galley(pos, galley, fg);
         } else {
             flush(&mut run);
             let mut text = String::from(c.c);
@@ -708,6 +744,36 @@ mod tests {
 
     fn key(k: Key, m: Modifiers, mode: TermMode) -> String {
         String::from_utf8(encode_key(k, m, mode)).unwrap()
+    }
+
+    #[test]
+    fn the_icons_of_prompts_are_drawn_in_their_cells() {
+        let ctx = egui::Context::default();
+        crate::theme::fonts(&ctx);
+        // House, folder, pencil, stash, Python, GitHub, penguin, check, padlock and a newer set's.
+        let icons = "\u{f015}\u{f115}\u{f044}\u{eb4b}\u{e235}\u{f09b}\u{f17c}\u{f00c}\u{f023}\u{f0001}";
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            let mono = FontId::monospace(14.0);
+            let place = Rect::from_min_size(Pos2::new(50.0, 40.0), cell_size(ui.ctx(), &mono));
+            for c in icons.chars().chain("\u{e0b4}\u{e0b6}".chars()) {
+                assert!(is_icon(c));
+                let font = FontId::new(14.0, egui::FontFamily::Name(crate::theme::PROMPT_ICONS.into()));
+                assert!(ui.ctx().fonts_mut(|f| f.has_glyph(&font, c)), "{c:?} has a drawing");
+            }
+            for c in icons.chars() {
+                for (roomy, cells) in [(false, 1.0), (true, 2.0)] {
+                    let (galley, pos) = icon(ui.painter(), place, 14.0, roomy, c, FOREGROUND);
+                    let ink = galley.mesh_bounds.translate(pos.to_vec2());
+                    let room = Rect::from_min_size(place.min, egui::vec2(place.width() * cells, place.height()));
+                    assert!(ink.is_positive() && room.expand(1.0).contains_rect(ink), "{c:?} {ink:?} in {room:?}");
+                }
+            }
+            // The arrows between bands stay with the terminal's own font.
+            for c in ['\u{e0b0}', '\u{e0b2}', '\u{e0a0}'] {
+                assert!(!is_icon(c) && ui.ctx().fonts_mut(|f| f.has_glyph(&mono, c)));
+            }
+        });
+        out.textures_delta.clear();
     }
 
     #[test]

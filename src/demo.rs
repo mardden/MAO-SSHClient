@@ -334,6 +334,17 @@ pub fn prepare(app: &mut App, ctx: &egui::Context, scene: &str) {
                 app.connect(ctx, Bookmark { kind: Kind::local(), remote_dir: "/usr".into(), ..Default::default() });
             }
             ("local-files", 50) => type_line(raw, "clear; cd /"),
+            // Prompts with icons: with and without a space after them, and bands with round ends.
+            ("icons", 5) => app.connect(ctx, Bookmark { kind: Kind::local(), ..Default::default() }),
+            ("icons", 60) => {
+                let band = "\x1b[34m\u{e0b6}\x1b[44;97m \u{f015} ~ \x1b[34;42m\u{e0b0}\x1b[30m \u{e0a0} main \u{f044} 2 \u{eb4b} 1 \x1b[0;32m\u{e0b4}\x1b[0m";
+                let text = format!(
+                    "\r\n\r\n{band}\r\n\r\n\x1b[30;47m ana@notebook \x1b[37;46m\u{e0b0}\x1b[30m \u{f015} \x1b[0;36m\u{e0b0}\x1b[0m\r\n\r\n\
+                     \u{f015} \u{f115} \u{f044} \u{e235} \u{f09b} \u{f17c} \u{f00c} \u{f023} \u{f0001} |\r\n\
+                     \u{f015}\u{f115}\u{f044}\u{e235}\u{f09b}\u{f17c}\u{f00c}\u{f023}\u{f0001}|\r\n\u{f015}casa \u{f115}pasta|\r\n"
+                );
+                app.tabs[0].terminal.lock().unwrap().feed(text.as_bytes());
+            }
             // Starts at a link to a folder: the browser shows the real one.
             ("local-link", 5) => {
                 app.side = Some(Side::Files);
